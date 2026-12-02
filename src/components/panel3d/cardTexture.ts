@@ -625,6 +625,14 @@ export async function drawFront(
   drawRoundedClip(ctx, 0, 0, W, H, cardRadius);
   ctx.clip();
 
+  // Outer maroon theme card border stroke
+  ctx.save();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#4a0408';
+  drawRoundedClip(ctx, 3, 3, W - 6, H - 6, cardRadius);
+  ctx.stroke();
+  ctx.restore();
+
   if (photoImg) {
     const imgAspect = photoImg.naturalWidth / photoImg.naturalHeight;
     const cardAspect = W / H;
@@ -979,8 +987,17 @@ export async function drawBack(
   if (!ctx) return;
 
   // ── Background (opaque, rich maroon/burgundy background matching sample banner)
+  const cardRadius = W * 0.07;
   ctx.fillStyle = '#2d0205';
   ctx.fillRect(0, 0, W, H);
+
+  // Outer maroon theme card border stroke
+  ctx.save();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#4a0408';
+  drawRoundedClip(ctx, 3, 3, W - 6, H - 6, cardRadius);
+  ctx.stroke();
+  ctx.restore();
 
   // Grid pattern
   ctx.strokeStyle = hexToRgba(accent, 0.05);
