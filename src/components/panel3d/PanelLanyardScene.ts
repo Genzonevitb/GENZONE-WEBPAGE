@@ -700,24 +700,25 @@ function paintStrap(canvas: HTMLCanvasElement, strapHex: string, strapColor2Hex:
   ctx.translate(across / 2, along / 2);
   ctx.rotate(-Math.PI / 2);
 
-  const tileSpacing = 512;
-  for (let offset = -along / 2 + 150; offset < along / 2; offset += tileSpacing) {
+  const tileSpacing = 400;
+  for (let offset = -along / 2 + 100; offset < along / 2; offset += tileSpacing) {
     ctx.save();
-    ctx.translate(0, offset);
+    ctx.translate(offset, 0);
 
-    // "GenZone" brand text
-    ctx.font = "900 48px 'Unbounded', 'Space Grotesk', system-ui, sans-serif";
+    // "GenZone" brand text prominently on top
+    ctx.font = "900 64px 'Unbounded', 'Space Grotesk', system-ui, sans-serif";
     ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-    ctx.shadowBlur = 8;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 12;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('GenZone', -100, 0);
+    ctx.fillText('GenZone', 0, -25);
 
-    // "Turning trends into traditions" slogan
+    // "Turning trends into traditions" slogan below it
     ctx.font = "italic 400 22px 'Space Grotesk', serif";
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.fillText('Turning trends into traditions', 130, 0);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.textAlign = 'center';
+    ctx.fillText('Turning trends into traditions', 0, 25);
 
     ctx.restore();
   }
