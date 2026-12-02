@@ -639,8 +639,8 @@ export async function drawFront(
     ctx.drawImage(photoImg, sx, sy, sw, sh, 0, 0, W, H);
   } else {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#0d0d20');
-    bg.addColorStop(1, '#06060f');
+    bg.addColorStop(0, '#3b0307');
+    bg.addColorStop(1, '#1a0003');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -978,8 +978,8 @@ export async function drawBack(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // ── Background (opaque, high-contrast background so it never renders black/dark)
-  ctx.fillStyle = '#0e0e1a';
+  // ── Background (opaque, rich maroon/burgundy background matching sample banner)
+  ctx.fillStyle = '#2d0205';
   ctx.fillRect(0, 0, W, H);
 
   // Grid pattern
