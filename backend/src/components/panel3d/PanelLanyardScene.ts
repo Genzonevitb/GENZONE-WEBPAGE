@@ -679,67 +679,67 @@ function paintStrap(canvas: HTMLCanvasElement, strapHex: string, strapColor2Hex:
   ctx.fillRect(0, 0, across * 0.05, along);
   ctx.fillRect(across * 0.95, 0, across * 0.05, along);
 
-  // 2. Render exact sample banner layout repeatedly along the strap
+  // 2. Render exact sample banner layout perfectly centered along the strap width
   ctx.save();
   ctx.translate(across / 2, along / 2);
   ctx.rotate(-Math.PI / 2);
 
-  const tileSpacing = 512;
-  for (let offset = -along / 2 + 120; offset < along / 2; offset += tileSpacing) {
+  const tileSpacing = 600;
+  for (let offset = -along / 2 + 150; offset < along / 2; offset += tileSpacing) {
     ctx.save();
     ctx.translate(offset, 0);
 
     // 1. Year "26 - 27" on the left
-    ctx.font = "600 22px 'JetBrains Mono', monospace";
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.font = "600 24px 'JetBrains Mono', monospace";
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('26 – 27', -180, 0);
+    ctx.fillText('26 – 27', -200, 0);
 
-    // 2. Circular GenZone emblem / logo badge (Big & Visible)
+    // 2. Big, fully visible GenZone Logo Badge
     ctx.save();
     ctx.beginPath();
-    ctx.arc(-80, 0, 38, 0, Math.PI * 2);
-    const logoGrad = ctx.createLinearGradient(-118, -38, -42, 38);
+    ctx.arc(-60, 0, 48, 0, Math.PI * 2);
+    const logoGrad = ctx.createLinearGradient(-108, -48, -12, 48);
     logoGrad.addColorStop(0, '#00f0ff');
     logoGrad.addColorStop(0.5, '#ff007f');
     logoGrad.addColorStop(1, '#ffe600');
     ctx.fillStyle = logoGrad;
     ctx.fill();
     ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(-80, 0, 31, 0, Math.PI * 2);
+    ctx.arc(-60, 0, 41, 0, Math.PI * 2);
     ctx.fillStyle = '#110103';
     ctx.fill();
 
-    ctx.font = "900 15px 'Unbounded', sans-serif";
+    ctx.font = "900 18px 'Unbounded', sans-serif";
     ctx.fillStyle = '#FFFFFF';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
-    ctx.shadowBlur = 6;
+    ctx.shadowBlur = 8;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('GEN', -80, -9);
-    ctx.fillText('ZONE', -80, 9);
+    ctx.fillText('GEN', -60, -10);
+    ctx.fillText('ZONE', -60, 10);
     ctx.restore();
 
     // 3. Slogan "Turning trends into traditions" in the middle
     ctx.font = "italic 400 24px 'Space Grotesk', serif";
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Turning trends into traditions', 30, 0);
+    ctx.fillText('Turning trends into traditions', 70, 0);
 
     // 4. Bold white "GenZone" text on the right
-    ctx.font = "900 52px 'Unbounded', 'Space Grotesk', system-ui, sans-serif";
+    ctx.font = "900 56px 'Unbounded', 'Space Grotesk', system-ui, sans-serif";
     ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 12;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+    ctx.shadowBlur = 14;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('GenZone', 220, 0);
+    ctx.fillText('GenZone', 280, 0);
 
     ctx.restore();
   }
