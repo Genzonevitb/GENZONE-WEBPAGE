@@ -2060,17 +2060,19 @@ const TOP_FACULTY: DbMember[] = [
     id: "faculty-anurag",
     name: "Anurag Tiwari",
     role: "Faculty Coordinator",
-    accent: "pink",
+    accent: "green",
     portrait_url: null,
     sort_order: -2,
+    card_overrides: { strapColor: "#1D1D00" },
   },
   {
     id: "faculty-arindum",
     name: "Arindum Dutta",
     role: "Faculty Co-coordinator",
-    accent: "cyan",
+    accent: "green",
     portrait_url: null,
     sort_order: -1,
+    card_overrides: { strapColor: "#1D1D00" },
   },
 ];
 
@@ -2302,18 +2304,38 @@ const PHOTOGRAPHY_TEAM_DEFAULT: DbMember = {
 };
 
 function processPanelMembers(list: DbMember[]): DbMember[] {
+  // Ensure any member with a faculty role or department gets dark olive green strap and green card theme
+  list.forEach((m) => {
+    if (m.role?.toLowerCase().includes("faculty") || m.department?.toLowerCase().includes("faculty")) {
+      m.accent = "green";
+      m.card_overrides = { ...(m.card_overrides || {}), strapColor: "#1D1D00" };
+    } else {
+      m.accent = "cyan";
+    }
+  });
+
   let anurag = list.find((m) => m.name.toLowerCase().includes("anurag tiwari"));
   if (!anurag) {
     anurag = TOP_FACULTY[0];
   } else {
-    anurag = { ...anurag, role: "Faculty Coordinator" };
+    anurag = {
+      ...anurag,
+      role: "Faculty Coordinator",
+      accent: "green",
+      card_overrides: { ...(anurag.card_overrides || {}), strapColor: "#1D1D00" },
+    };
   }
 
   let arindum = list.find((m) => m.name.toLowerCase().includes("arindum dutta"));
   if (!arindum) {
     arindum = TOP_FACULTY[1];
   } else {
-    arindum = { ...arindum, role: "Faculty Co-coordinator" };
+    arindum = {
+      ...arindum,
+      role: "Faculty Co-coordinator",
+      accent: "green",
+      card_overrides: { ...(arindum.card_overrides || {}), strapColor: "#1D1D00" },
+    };
   }
 
   // Technical Team
@@ -2333,14 +2355,14 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(krrishInDb || TECHNICAL_TEAM_DEFAULT.subMembers![0]),
     name: "Krrish Kumar",
     role: "Technical Lead",
-    accent: krrishInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const pranjalMember: DbMember = {
     ...(pranjalInDb || TECHNICAL_TEAM_DEFAULT.subMembers![1]),
     name: "Pranjal Tiwari",
     role: "Technical Co-Lead",
-    accent: pranjalInDb?.accent || "cyan",
+    accent: "cyan",
   };
 
   const extraTechMembers = list.filter(
@@ -2354,7 +2376,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: techHeadInDb?.id || "tech-team",
     name: "Technical Team",
     role: "Technical Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: techHeadInDb?.portrait_url || krrishMember.portrait_url || pranjalMember.portrait_url || null,
     sort_order: techHeadInDb?.sort_order ?? 10,
     subMembers: [krrishMember, pranjalMember, ...extraTechMembers],
@@ -2373,14 +2395,14 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(nishchayInDb || EVENTS_TEAM_DEFAULT.subMembers![0]),
     name: "Nishchay",
     role: "Event Management Lead",
-    accent: nishchayInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const nishithaMember: DbMember = {
     ...(nishithaInDb || EVENTS_TEAM_DEFAULT.subMembers![1]),
     name: "Nishitha",
     role: "Event Management Co-Lead",
-    accent: nishithaInDb?.accent || "cyan",
+    accent: "cyan",
   };
 
   const extraEventMembers = list.filter(
@@ -2394,7 +2416,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: eventHeadInDb?.id || "events-team",
     name: "Event Management Team",
     role: "Event Management Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url: eventHeadInDb?.portrait_url || nishchayMember.portrait_url || nishithaMember.portrait_url || null,
     sort_order: eventHeadInDb?.sort_order ?? 12,
     subMembers: [nishchayMember, nishithaMember, ...extraEventMembers],
@@ -2413,14 +2435,14 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(parthInDb || SOCIAL_TEAM_DEFAULT.subMembers![0]),
     name: "Parth",
     role: "Social Media Lead",
-    accent: parthInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const divyamMember: DbMember = {
     ...(divyamInDb || SOCIAL_TEAM_DEFAULT.subMembers![1]),
     name: "Divyam",
     role: "Social Media Co-Lead",
-    accent: divyamInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const extraSocialMembers = list.filter(
@@ -2434,7 +2456,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: socialHeadInDb?.id || "social-team",
     name: "Social Media Team",
     role: "Social Media Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: socialHeadInDb?.portrait_url || parthMember.portrait_url || divyamMember.portrait_url || null,
     sort_order: socialHeadInDb?.sort_order ?? 14,
     subMembers: [parthMember, divyamMember, ...extraSocialMembers],
@@ -2458,14 +2480,14 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(ayushInDb || DESIGN_TEAM_DEFAULT.subMembers![0]),
     name: "Ayush",
     role: "Design Lead",
-    accent: ayushInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const pranjalDesignMember: DbMember = {
     ...(designPranjalInDb || DESIGN_TEAM_DEFAULT.subMembers![1]),
     name: "Pranjal",
     role: "Design Co-Lead",
-    accent: designPranjalInDb?.accent || "cyan",
+    accent: "cyan",
   };
 
   const extraDesignMembers = list.filter(
@@ -2479,7 +2501,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: designHeadInDb?.id || "design-team",
     name: "Design Team",
     role: "Design Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url: designHeadInDb?.portrait_url || ayushMember.portrait_url || pranjalDesignMember.portrait_url || null,
     sort_order: designHeadInDb?.sort_order ?? 16,
     subMembers: [ayushMember, pranjalDesignMember, ...extraDesignMembers],
@@ -2498,14 +2520,14 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(tejasInDb || FINANCE_TEAM_DEFAULT.subMembers![0]),
     name: "Tejas",
     role: "Finance Lead",
-    accent: tejasInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const lakshyaMember: DbMember = {
     ...(lakshyaInDb || FINANCE_TEAM_DEFAULT.subMembers![1]),
     name: "Lakshya",
     role: "Finance Co-Lead",
-    accent: lakshyaInDb?.accent || "cyan",
+    accent: "cyan",
   };
 
   const extraFinanceMembers = list.filter(
@@ -2519,7 +2541,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: financeHeadInDb?.id || "finance-team",
     name: "Finance Team",
     role: "Finance Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: financeHeadInDb?.portrait_url || tejasMember.portrait_url || lakshyaMember.portrait_url || null,
     sort_order: financeHeadInDb?.sort_order ?? 18,
     subMembers: [tejasMember, lakshyaMember, ...extraFinanceMembers],
@@ -2541,7 +2563,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(athravInDb || OUTREACH_TEAM_DEFAULT.subMembers![0]),
     name: "Athrav",
     role: "Outreach Lead",
-    accent: athravInDb?.accent || "cyan",
+    accent: "cyan",
   };
 
   const extraOutreachMembers = list.filter(
@@ -2575,21 +2597,21 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(mousamInDb || CULTURAL_TEAM_DEFAULT.subMembers![0]),
     name: "Mousam",
     role: "Cultural Lead",
-    accent: mousamInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const malharMember: DbMember = {
     ...(malharInDb || CULTURAL_TEAM_DEFAULT.subMembers![1]),
     name: "Malhar",
     role: "Cultural Co-Lead",
-    accent: malharInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const tanishaMember: DbMember = {
     ...(tanishaInDb || CULTURAL_TEAM_DEFAULT.subMembers![2]),
     name: "Tanisha",
     role: "Cultural Co-Lead",
-    accent: tanishaInDb?.accent || "cyan",
+    accent: "cyan",
   };
 
   const extraCulturalMembers = list.filter(
@@ -2604,7 +2626,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: culturalHeadInDb?.id || "cultural-team",
     name: "Cultural Team",
     role: "Cultural Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url:
       culturalHeadInDb?.portrait_url ||
       mousamMember.portrait_url ||
@@ -2627,7 +2649,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(samyakInDb || DECOR_TEAM_DEFAULT.subMembers![0]),
     name: "Samyak",
     role: "Decor Lead",
-    accent: samyakInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const extraDecorMembers = list.filter(
@@ -2640,7 +2662,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: decorHeadInDb?.id || "decor-team",
     name: "Decor Team",
     role: "Decor Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: decorHeadInDb?.portrait_url || samyakMember.portrait_url || null,
     sort_order: decorHeadInDb?.sort_order ?? 25,
     subMembers: [samyakMember, ...extraDecorMembers],
@@ -2658,7 +2680,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(aairahInDb || PHOTOGRAPHY_TEAM_DEFAULT.subMembers![0]),
     name: "Aairah",
     role: "Photography Lead",
-    accent: aairahInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const extraPhotoMembers = list.filter(
@@ -2671,27 +2693,10 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     id: photoHeadInDb?.id || "photography-team",
     name: "Photography Team",
     role: "Photography Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url: photoHeadInDb?.portrait_url || aairahMember.portrait_url || null,
     sort_order: photoHeadInDb?.sort_order ?? 26,
     subMembers: [aairahMember, ...extraPhotoMembers],
-  };
-
-  const aairahMember: DbMember = {
-    ...(aairahInDb || PHOTOGRAPHY_TEAM_DEFAULT.subMembers![0]),
-    name: "Aairah",
-    role: "Photography Lead",
-    accent: aairahInDb?.accent || "pink",
-  };
-
-  const photoTeamCard: DbMember = {
-    id: photoHeadInDb?.id || "photography-team",
-    name: "Photography Team",
-    role: "Photography Team",
-    accent: "pink",
-    portrait_url: photoHeadInDb?.portrait_url || aairahMember.portrait_url || null,
-    sort_order: photoHeadInDb?.sort_order ?? 26,
-    subMembers: [aairahMember],
   };
 
   const others = list.filter(
