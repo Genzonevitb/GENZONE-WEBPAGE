@@ -696,21 +696,33 @@ function paintStrap(canvas: HTMLCanvasElement, strapHex: string, strapColor2Hex:
     ctx.textBaseline = 'middle';
     ctx.fillText('26 – 27', -180, 0);
 
-    // 2. Circular GenZone emblem / logo badge
+    // 2. Circular GenZone emblem / logo badge (Big & Visible)
     ctx.save();
     ctx.beginPath();
-    ctx.arc(-90, 0, 24, 0, Math.PI * 2);
-    ctx.fillStyle = '#1a0003';
+    ctx.arc(-80, 0, 38, 0, Math.PI * 2);
+    const logoGrad = ctx.createLinearGradient(-118, -38, -42, 38);
+    logoGrad.addColorStop(0, '#00f0ff');
+    logoGrad.addColorStop(0.5, '#ff007f');
+    logoGrad.addColorStop(1, '#ffe600');
+    ctx.fillStyle = logoGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3;
     ctx.stroke();
 
-    ctx.font = "900 12px 'Unbounded', sans-serif";
+    ctx.beginPath();
+    ctx.arc(-80, 0, 31, 0, Math.PI * 2);
+    ctx.fillStyle = '#110103';
+    ctx.fill();
+
+    ctx.font = "900 15px 'Unbounded', sans-serif";
     ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 6;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('GZ', -90, 0);
+    ctx.fillText('GEN', -80, -9);
+    ctx.fillText('ZONE', -80, 9);
     ctx.restore();
 
     // 3. Slogan "Turning trends into traditions" in the middle
