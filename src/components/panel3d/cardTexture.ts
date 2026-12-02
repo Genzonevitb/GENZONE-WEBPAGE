@@ -157,17 +157,8 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
-function accentForMember(member: MemberData): string {
-  const strapOverride = (member?.card_overrides?.strapColor as string) || (member as Record<string, unknown>)?.card_overrides_strapColor;
-  if (strapOverride && typeof strapOverride === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(strapOverride.trim())) {
-    const rawStrap = strapOverride.trim();
-    if (rawStrap.toLowerCase() === '#1d1d00') {
-      return '#808000'; // Olive green matching #1D1D00 strap
-    }
-    return rawStrap;
-  }
-  const candidate = member?.accent_color_hex?.trim() || ACCENT_HEX[member?.accent] || '#00BFFF';
-  return /^#[0-9a-fA-F]{3,6}$/.test(candidate) ? candidate : '#00BFFF';
+function accentForMember(_member: MemberData): string {
+  return '#991b2e'; // Uniform rich burgundy/maroon accent for all ID cards
 }
 
 export function getInstagramHandle(urlOrHandle?: string | null): string {
