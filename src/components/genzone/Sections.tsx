@@ -1808,9 +1808,6 @@ function PanelMemberPopup({
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="font-mono text-[10px] text-white/50 px-1">
-                {currentIndex + 1}/{members.length}
-              </span>
               <button
                 onClick={handleNext}
                 title="Next member"
