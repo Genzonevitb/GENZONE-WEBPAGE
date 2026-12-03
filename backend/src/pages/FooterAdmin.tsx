@@ -590,6 +590,26 @@ export default function FooterAdmin() {
                   <p className="text-[10px] opacity-60">{cfg.contact_location}</p>
                 </div>
                 <div className="flex-1 min-w-[120px]">
+                  <p className={`font-mono text-[9px] uppercase tracking-widest mb-1 ${colorClass[cfg.contact_heading_color]}`}>
+                    Location Map
+                  </p>
+                  <div className="h-[120px] w-full overflow-hidden rounded-lg border border-white/20 relative">
+                    <iframe
+                      title="VIT Bhopal Location Map Preview"
+                      src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3665.347!2d76.8519!3d23.0757!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x397ce93d0a8b9f7f%3A0x0!2sVIT%20Bhopal%20University!5e0!3m2!1sen!2sin!4v1600000000000!5m2!1sen!2sin"
+                      width="100%"
+                      height="100%"
+                      style={{ border: 0, pointerEvents: 'none' }}
+                      loading="lazy"
+                    />
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center">
+                      <div className="relative flex h-8 w-8 items-center justify-center rounded-full bg-background border border-primary shadow-xl overflow-hidden p-1">
+                        {logoUrl ? <img src={logoUrl} alt="logo" className="h-full w-full object-contain" /> : <div className="text-[6px]">LOGO</div>}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex-1 min-w-[120px]">
                   <p className={`font-mono text-[9px] uppercase tracking-widest mb-1 ${colorClass[cfg.follow_heading_color]}`}>
                     {cfg.follow_heading}
                   </p>
