@@ -2839,7 +2839,6 @@ export function Panel() {
                     </div>
                   )}
                   <div className={`absolute inset-x-0 bottom-0 h-1/2 translate-y-full opacity-50 blur-2xl transition-transform duration-700 group-hover:translate-y-0 ${accentBg[p.accent]}`} />
-                  <span className="absolute bottom-2 right-4 font-display text-7xl font-black text-foreground/10">{String(i + 1).padStart(2, "0")}</span>
                 </div>
                 <figcaption className="mt-3 sm:mt-4 min-w-0">
                   <p className={`truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs ${accentText[p.accent]}`}>{p.role}</p>
