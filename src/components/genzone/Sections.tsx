@@ -2092,7 +2092,7 @@ const TECHNICAL_TEAM_DEFAULT: DbMember = {
     },
     {
       id: "tech-colead-pranjal",
-      name: "Pranjal Tiwari",
+      name: "Pranjal Singh",
       role: "Technical Co-Lead",
       accent: "cyan",
       portrait_url: null,
@@ -2341,7 +2341,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const pranjalInDb = list.find(
     (m) =>
       m.name.toLowerCase().includes("pranjal") &&
-      (m.role.toLowerCase().includes("tech") || m.name.toLowerCase().includes("tiwari"))
+      (m.role.toLowerCase().includes("tech") || m.name.toLowerCase().includes("tiwari") || m.name.toLowerCase().includes("singh"))
   );
   const techHeadInDb = list.find(
     (m) =>
@@ -2358,7 +2358,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   const pranjalMember: DbMember = {
     ...(pranjalInDb || TECHNICAL_TEAM_DEFAULT.subMembers![1]),
-    name: "Pranjal Tiwari",
+    name: "Pranjal Singh",
     role: "Technical Co-Lead",
     accent: "cyan",
   };
