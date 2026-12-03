@@ -7,6 +7,7 @@ import GridMotion from "@/components/gallery/GridMotion";
 import { supabase } from "@/lib/supabase";
 import { accentBg, accentBorder, accentText, Reveal, SectionTag, SplitHeading } from "./shared";
 import { useSiteConfig } from "@/lib/config-context";
+import { Map, MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/mapcn-marker-tooltip";
 import {
   X,
   ChevronLeft,

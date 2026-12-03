@@ -8,11 +8,12 @@ import {
   useTransform,
 } from "motion/react";
 import { toast } from "sonner";
-import { Globe } from "lucide-react";
+import { Globe, MapPin } from "lucide-react";
 import { contact as fallbackContact } from "@/content/genzone";
 import { supabase } from "@/lib/supabase";
 import { SectionTag, SplitHeading } from "./shared";
 import { useSiteConfig } from "@/lib/config-context";
+import { Map, MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/mapcn-marker-tooltip";
 
 const DEFAULT_INSTAGRAM_URL = "https://www.instagram.com/genzone_vitb";
 
@@ -437,7 +438,7 @@ export function Footer() {
         ['--ft-pb' as string]: `${paddingBottom}px`,
       }}
     >
-      <div className="grid items-center gap-8 sm:gap-10 md:grid-cols-[auto_1fr_1fr] md:gap-12">
+      <div className="grid items-center gap-8 sm:gap-10 md:grid-cols-[auto_1fr_1fr_1.5fr] md:gap-8">
         {logoVisible && <FooterLogo3D src={displayLogo} alt={clubName} />}
         <div className="min-w-0">
           <p className="mb-3 font-mono text-xs uppercase tracking-widest md:mb-4" style={{ color: contactColor }}>
@@ -445,6 +446,39 @@ export function Footer() {
           </p>
           <a href={`mailto:${email}`} className="block break-all text-base hover:text-pink sm:text-lg">{email}</a>
           <p className="text-sm text-muted-foreground sm:text-base">{location}</p>
+        </div>
+        <div className="min-w-0">
+          <p className="mb-3 font-mono text-xs uppercase tracking-widest md:mb-4" style={{ color: contactColor }}>
+            Location Map
+          </p>
+          <div className="h-[220px] w-full overflow-hidden rounded-xl border border-border/80 shadow-lg relative group">
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=VIT+Bhopal+University+Kothri+Kalan+Sehore+Madhya+Pradesh"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View VIT Bhopal University on Google Maps"
+              className="block h-full w-full relative"
+            >
+              <iframe
+                title="VIT Bhopal Location Map"
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3665.347!2d76.8519!3d23.0757!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x397ce93d0a8b9f7f%3A0x0!2sVIT%20Bhopal%20University!5e0!3m2!1sen!2sin!4v1600000000000!5m2!1sen!2sin"
+                width="100%"
+                height="100%"
+                style={{ border: 0, pointerEvents: 'none' }}
+                allowFullScreen={false}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+              {/* GenZone Logo Marker Overlay */}
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center">
+                <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-background border-2 border-primary shadow-2xl overflow-hidden p-2 ring-4 ring-primary/30 animate-bounce">
+                  <img src={displayLogo} alt={clubName} className="h-full w-full object-contain" />
+                </div>
+              </div>
+
+
+            </a>
+          </div>
         </div>
         <div className="min-w-0">
           <p className="mb-3 font-mono text-xs uppercase tracking-widest md:mb-4" style={{ color: followColor }}>
