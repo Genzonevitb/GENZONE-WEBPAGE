@@ -2310,9 +2310,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     } else {
       m.accent = "cyan";
     }
-    if (m.name?.toLowerCase().includes("pranjal") && (m.role?.toLowerCase().includes("tech") || m.team?.toLowerCase().includes("technical"))) {
-      m.name = "Pranjal Singh";
-    }
+
   });
 
   let anurag = list.find((m) => m.name.toLowerCase().includes("anurag tiwari"));
@@ -2361,7 +2359,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   const pranjalMember: DbMember = {
     ...(pranjalInDb || TECHNICAL_TEAM_DEFAULT.subMembers![1]),
-    name: "Pranjal Singh",
+    name: pranjalInDb?.name || "Pranjal Singh",
     role: "Technical Co-Lead",
     accent: "cyan",
   };
