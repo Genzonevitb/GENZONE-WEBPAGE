@@ -2310,6 +2310,9 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     } else {
       m.accent = "cyan";
     }
+    if (m.name?.toLowerCase().includes("pranjal") && (m.role?.toLowerCase().includes("tech") || m.team?.toLowerCase().includes("technical"))) {
+      m.name = "Pranjal Singh";
+    }
   });
 
   let anurag = list.find((m) => m.name.toLowerCase().includes("anurag tiwari"));
