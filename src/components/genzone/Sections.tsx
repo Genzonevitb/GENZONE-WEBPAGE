@@ -2673,7 +2673,11 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   ];
 }
 
-export function Panel() {
+export function Panel({
+  onOverlayOpenChange,
+}: {
+  onOverlayOpenChange?: ((open: boolean) => void) | undefined;
+} = {}) {
   const [members, setMembers] = useState<DbMember[]>(() =>
     processPanelMembers([])
   );
@@ -2682,6 +2686,14 @@ export function Panel() {
   const sectionRef = useRef<HTMLElement>(null);
   const settings = useSettings(["panel_label", "panel_heading"]);
   const config = useSiteConfig();
+
+  useEffect(() => {
+    onOverlayOpenChange?.(popupMember !== null);
+  }, [popupMember, onOverlayOpenChange]);
+
+  useEffect(() => {
+    return () => onOverlayOpenChange?.(false);
+  }, [onOverlayOpenChange]);
 
   // Load members
   useEffect(() => {

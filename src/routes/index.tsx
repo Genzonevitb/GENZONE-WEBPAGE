@@ -21,17 +21,18 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const [ready, setReady] = useState(false);
+  const [cardOverlayOpen, setCardOverlayOpen] = useState(false);
   return (
     <SiteConfigProvider>
       <div className="grain">
         <Intro onDone={() => setReady(true)} />
         <Nav />
         <main>
-          <Hero ready={ready} />
+          <Hero ready={ready} overlayOpen={cardOverlayOpen} />
           <About />
           <Events />
           <Gallery />
-          <Panel />
+          <Panel onOverlayOpenChange={setCardOverlayOpen} />
           <Feedback />
         </main>
         <Footer />

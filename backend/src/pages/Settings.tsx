@@ -13,6 +13,24 @@ const KNOWN_LABELS: Record<string, string> = {
   tagline:   'Club Tagline (meta)',
 }
 
+const EASTER_EGG_KEYS = [
+  'easter_egg_message_1',
+  'easter_egg_message_2',
+  'easter_egg_message_3',
+] as const
+
+const EASTER_EGG_LABELS: Record<string, string> = {
+  easter_egg_message_1: '1st Discovery Message',
+  easter_egg_message_2: '2nd Discovery Message',
+  easter_egg_message_3: '3rd Discovery Message',
+}
+
+const EASTER_EGG_PLACEHOLDERS: Record<string, string> = {
+  easter_egg_message_1: 'You found it. Welcome to the zone.',
+  easter_egg_message_2: 'Back again? Level 2 unlocked — you know the secret.',
+  easter_egg_message_3: "Third time's legendary. Official GenZone insider unlocked.",
+}
+
 const MOVED_TO_FOOTER_KEYS = [
   'footer_tagline',
   'contact_email',
@@ -126,10 +144,22 @@ export default function Settings() {
     }
   }
 
-  // Hidden keys managed via dedicated UI (logo_url, favicon_url, and Footer fields)
-  const hiddenKeys = ['logo_url', 'favicon_url', ...MOVED_TO_FOOTER_KEYS]
+  // Hidden keys managed via dedicated UI (logo_url, favicon_url, Footer fields, and Easter egg fields)
+  const hiddenKeys = [
+    'logo_url',
+    'favicon_url',
+    'easter_egg_message',
+    ...EASTER_EGG_KEYS,
+    ...MOVED_TO_FOOTER_KEYS,
+  ]
   const knownKeys = Object.keys(KNOWN_LABELS)
   const knownSettings = knownKeys.map((k) => settings.find((s) => s.key === k) ?? { key: k, value: '' })
+  const legacyEggMessage = settings.find((s) => s.key === 'easter_egg_message')?.value ?? ''
+  const easterEggSettings = EASTER_EGG_KEYS.map((k) => {
+    const existing = settings.find((s) => s.key === k)
+    if (existing) return existing
+    return { key: k, value: k === 'easter_egg_message_1' ? legacyEggMessage : '' }
+  })
   const customSettings = settings.filter((s) => !knownKeys.includes(s.key) && !hiddenKeys.includes(s.key))
 
   const currentLogoUrl = settings.find((s) => s.key === 'logo_url')?.value || ''
@@ -212,6 +242,36 @@ export default function Settings() {
                       onChange={(e) => handleChange(s.key, e.target.value)}
                       className="w-full bg-charcoal border border-border rounded-lg px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-cyan/50 focus:border-cyan transition-all"
                       placeholder={`Enter ${KNOWN_LABELS[s.key] ?? s.key}…`}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+
+          {/* ── Hidden Easter Egg Messages ── */}
+          <section>
+            <h2 className="font-mono text-xs text-muted-foreground uppercase tracking-widest mb-2 pb-2 border-b border-border">
+              Hidden Easter Egg Messages
+            </h2>
+            <p className="font-mono text-xs text-muted-foreground mb-5">
+              Customize what visitors see the 1st, 2nd, and 3rd time they draw a capital &quot;G&quot; on Hero or press &quot;g&quot; three times.
+            </p>
+            <div className="space-y-5">
+              {easterEggSettings.map((s) => {
+                const displayValue = changed[s.key] ?? s.value
+                return (
+                  <div key={s.key}>
+                    <label className="block font-mono text-xs text-muted-foreground uppercase tracking-widest mb-2">
+                      {EASTER_EGG_LABELS[s.key]}
+                      <span className="ml-2 text-border normal-case">({s.key})</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={displayValue}
+                      onChange={(e) => handleChange(s.key, e.target.value)}
+                      className="w-full bg-charcoal border border-border rounded-lg px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-cyan/50 focus:border-cyan transition-all"
+                      placeholder={EASTER_EGG_PLACEHOLDERS[s.key]}
                     />
                   </div>
                 )
