@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -30,18 +30,10 @@ interface ConfettiParticle {
 export interface EasterEggModalProps {
   open: boolean;
   message: string;
-  attempt?: number | undefined;
-  totalAttempts?: number | undefined;
   onClose: () => void;
 }
 
-export function EasterEggModal({
-  open,
-  message,
-  attempt,
-  totalAttempts = 3,
-  onClose,
-}: EasterEggModalProps) {
+export function EasterEggModal({ open, message, onClose }: EasterEggModalProps) {
   const [mounted, setMounted] = useState(false);
   const reduceMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -276,16 +268,13 @@ export function EasterEggModal({
               className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-neon"
             />
 
-            <div className="flex items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan/40 bg-cyan/10 px-3 py-1">
-                <Sparkles className="h-3.5 w-3.5 text-yellow" aria-hidden="true" />
-                <span
-                  id={titleId}
-                  className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-cyan"
-                >
-                  {attempt ? `GenZone Secret · ${attempt}/${totalAttempts}` : "GenZone Secret"}
-                </span>
-              </div>
+            <div className="flex items-start justify-between gap-4">
+              <p
+                id={titleId}
+                className="font-display text-2xl font-black leading-snug tracking-tight text-white sm:text-3xl"
+              >
+                {displayMessage}
+              </p>
 
               <button
                 ref={closeButtonRef}
@@ -295,7 +284,7 @@ export function EasterEggModal({
                   onClose();
                 }}
                 aria-label="Close secret message"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/75 transition-colors hover:border-pink/60 hover:text-pink focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/75 transition-colors hover:border-pink/60 hover:text-pink focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -303,12 +292,8 @@ export function EasterEggModal({
 
             <p
               id={descId}
-              className="mt-5 font-display text-2xl font-black leading-snug tracking-tight text-white sm:text-3xl"
+              className="mt-4 font-mono text-[11px] uppercase tracking-[0.2em] text-white/50"
             >
-              {displayMessage}
-            </p>
-
-            <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">
               Click anywhere or press Esc to close
             </p>
           </motion.div>

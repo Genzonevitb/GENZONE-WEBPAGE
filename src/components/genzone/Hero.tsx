@@ -8,6 +8,35 @@ const DEFAULT_LINES = ["NOT ANOTHER", "CLUB. THIS IS", "GENZONE."];
 const DEFAULT_SUBTITLE = "Where creativity gets louder, ideas get bolder, and possibilities have no limits.";
 const CELEBRATION_COOLDOWN_MS = 2000;
 const KEY_SEQUENCE_WINDOW_MS = 1200;
+const EGG_VISIT_STORAGE_KEY = "gz_easter_egg_visit_counts";
+
+type EggFrequencyMode = "many" | "once";
+
+interface EggVisitState {
+  lastTier: number;
+  counts: [number, number, number];
+}
+
+function normalizeEggMode(val: unknown): EggFrequencyMode {
+  return typeof val === "string" && val.trim().toLowerCase() === "once" ? "once" : "many";
+}
+
+function pickNextEggTier(
+  lastTier: number,
+  counts: readonly [number, number, number],
+  modes: readonly [EggFrequencyMode, EggFrequencyMode, EggFrequencyMode],
+): 1 | 2 | 3 | null {
+  for (let offset = 1; offset <= 3; offset += 1) {
+    const tier = (((lastTier + offset - 1) % 3) + 1) as 1 | 2 | 3;
+    const idx = tier - 1;
+    const mode = modes[idx] ?? "many";
+    const shown = counts[idx] ?? 0;
+    if (mode === "many" || shown < 1) {
+      return tier;
+    }
+  }
+  return null;
+}
 
 export function Hero({
   ready,
@@ -37,10 +66,11 @@ export function Hero({
   const [logoError, setLogoError] = useState(false);
   const [celebrationOpen, setCelebrationOpen] = useState(false);
   const [activeTier, setActiveTier] = useState<1 | 2 | 3>(1);
+  const [visitCounts, setVisitCounts] = useState<[number, number, number]>([0, 0, 0]);
   const celebrationOpenRef = useRef(false);
   celebrationOpenRef.current = celebrationOpen;
   const lastTriggeredRef = useRef(0);
-  const unlockCountRef = useRef(0);
+  const visitStateRef = useRef<EggVisitState>({ lastTier: 0, counts: [0, 0, 0] });
 
   const config = useSiteConfig();
   const heroConf = (config["hero_config"] as any) ?? {};
@@ -66,6 +96,41 @@ export function Hero({
     pickEggMsg("easter_egg_message_3", DEFAULT_EASTER_EGG_MESSAGES[2]),
   ];
 
+  const easterEggModes: readonly [EggFrequencyMode, EggFrequencyMode, EggFrequencyMode] = [
+    normalizeEggMode(config["easter_egg_mode_1"]),
+    normalizeEggMode(config["easter_egg_mode_2"]),
+    normalizeEggMode(config["easter_egg_mode_3"]),
+  ];
+  const modesRef = useRef(easterEggModes);
+  modesRef.current = easterEggModes;
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(EGG_VISIT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<EggVisitState>;
+      if (
+        typeof parsed.lastTier === "number" &&
+        Array.isArray(parsed.counts) &&
+        parsed.counts.length === 3
+      ) {
+        const counts: [number, number, number] = [
+          Number(parsed.counts[0]) || 0,
+          Number(parsed.counts[1]) || 0,
+          Number(parsed.counts[2]) || 0,
+        ];
+        visitStateRef.current = { lastTier: parsed.lastTier, counts };
+        setVisitCounts(counts);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const allExhausted = easterEggModes.every(
+    (mode, idx) => mode === "once" && (visitCounts[idx] ?? 0) >= 1,
+  );
+
   const activeMessage = easterEggMessages[activeTier - 1] ?? DEFAULT_EASTER_EGG_MESSAGES[0];
 
   const triggerCelebration = useCallback(() => {
@@ -74,10 +139,31 @@ export function Hero({
     if (lastTriggeredRef.current > 0 && now - lastTriggeredRef.current < CELEBRATION_COOLDOWN_MS) {
       return;
     }
+
+    const nextTier = pickNextEggTier(
+      visitStateRef.current.lastTier,
+      visitStateRef.current.counts,
+      modesRef.current,
+    );
+    if (!nextTier) return;
+
     lastTriggeredRef.current = now;
-    unlockCountRef.current += 1;
-    const tier = (((unlockCountRef.current - 1) % 3) + 1) as 1 | 2 | 3;
-    setActiveTier(tier);
+    const nextCounts: [number, number, number] = [...visitStateRef.current.counts] as [
+      number,
+      number,
+      number,
+    ];
+    nextCounts[nextTier - 1] = (nextCounts[nextTier - 1] ?? 0) + 1;
+    const nextState: EggVisitState = { lastTier: nextTier, counts: nextCounts };
+    visitStateRef.current = nextState;
+    setVisitCounts(nextCounts);
+    try {
+      window.sessionStorage.setItem(EGG_VISIT_STORAGE_KEY, JSON.stringify(nextState));
+    } catch {
+      // Ignore storage write errors
+    }
+
+    setActiveTier(nextTier);
     setCelebrationOpen(true);
   }, [overlayOpen]);
 
@@ -88,7 +174,7 @@ export function Hero({
   useGestureShape({
     targetRef: gestureZoneRef,
     onMatch: triggerCelebration,
-    enabled: !overlayOpen && !celebrationOpen,
+    enabled: !overlayOpen && !celebrationOpen && !allExhausted,
     trailPathRef,
   });
 
@@ -96,13 +182,13 @@ export function Hero({
   useGestureShape({
     targetRef: logoZoneRef,
     onMatch: triggerCelebration,
-    enabled: !overlayOpen && !celebrationOpen,
+    enabled: !overlayOpen && !celebrationOpen && !allExhausted,
     trailPathRef: logoTrailPathRef,
   });
 
   // Keyboard accessibility fallback: type "g" three times quickly outside inputs/dialogs
   useEffect(() => {
-    if (overlayOpen) return;
+    if (overlayOpen || allExhausted) return;
 
     let count = 0;
     let firstPressAt = 0;
@@ -155,7 +241,7 @@ export function Hero({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [overlayOpen, triggerCelebration]);
+  }, [overlayOpen, allExhausted, triggerCelebration]);
 
   return (
     <section
@@ -192,7 +278,7 @@ export function Hero({
                       {l}
                     </motion.span>
                   </span>
-                  {!overlayOpen && (
+                  {!overlayOpen && !allExhausted && (
                     <span
                       ref={gestureZoneRef}
                       data-easter-egg-zone="true"
@@ -275,7 +361,7 @@ export function Hero({
               </span>
             </div>
           )}
-          {!overlayOpen && (
+          {!overlayOpen && !allExhausted && (
             <span
               ref={logoZoneRef}
               data-easter-egg-logo-zone="true"
@@ -320,13 +406,7 @@ export function Hero({
         </span>
       </motion.a>
 
-      <EasterEggModal
-        open={celebrationOpen}
-        message={activeMessage}
-        attempt={activeTier}
-        totalAttempts={3}
-        onClose={handleCloseCelebration}
-      />
+      <EasterEggModal open={celebrationOpen} message={activeMessage} onClose={handleCloseCelebration} />
     </section>
   );
 }

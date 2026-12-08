@@ -19,6 +19,12 @@ const EASTER_EGG_KEYS = [
   'easter_egg_message_3',
 ] as const
 
+const EASTER_EGG_MODE_KEYS = [
+  'easter_egg_mode_1',
+  'easter_egg_mode_2',
+  'easter_egg_mode_3',
+] as const
+
 const EASTER_EGG_LABELS: Record<string, string> = {
   easter_egg_message_1: '1st Discovery Message',
   easter_egg_message_2: '2nd Discovery Message',
@@ -150,17 +156,34 @@ export default function Settings() {
     'favicon_url',
     'easter_egg_message',
     ...EASTER_EGG_KEYS,
+    ...EASTER_EGG_MODE_KEYS,
     ...MOVED_TO_FOOTER_KEYS,
   ]
   const knownKeys = Object.keys(KNOWN_LABELS)
   const knownSettings = knownKeys.map((k) => settings.find((s) => s.key === k) ?? { key: k, value: '' })
   const legacyEggMessage = settings.find((s) => s.key === 'easter_egg_message')?.value ?? ''
-  const easterEggSettings = EASTER_EGG_KEYS.map((k) => {
+  const easterEggSettings = EASTER_EGG_KEYS.map((k, idx) => {
     const existing = settings.find((s) => s.key === k)
-    if (existing) return existing
-    return { key: k, value: k === 'easter_egg_message_1' ? legacyEggMessage : '' }
+    const modeKey = EASTER_EGG_MODE_KEYS[idx]
+    const existingMode = settings.find((s) => s.key === modeKey)?.value
+    const modeVal = (changed[modeKey] ?? existingMode) === 'once' ? 'once' : 'many'
+    return {
+      key: k,
+      value: existing ? existing.value : k === 'easter_egg_message_1' ? legacyEggMessage : '',
+      modeKey,
+      modeValue: modeVal,
+    }
   })
   const customSettings = settings.filter((s) => !knownKeys.includes(s.key) && !hiddenKeys.includes(s.key))
+
+  function applyAllEggModes(mode: 'many' | 'once') {
+    setChanged((prev) => ({
+      ...prev,
+      easter_egg_mode_1: mode,
+      easter_egg_mode_2: mode,
+      easter_egg_mode_3: mode,
+    }))
+  }
 
   const currentLogoUrl = settings.find((s) => s.key === 'logo_url')?.value || ''
 
@@ -251,21 +274,65 @@ export default function Settings() {
 
           {/* ── Hidden Easter Egg Messages ── */}
           <section>
-            <h2 className="font-mono text-xs text-muted-foreground uppercase tracking-widest mb-2 pb-2 border-b border-border">
-              Hidden Easter Egg Messages
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-border">
+              <h2 className="font-mono text-xs text-muted-foreground uppercase tracking-widest">
+                Hidden Easter Egg Messages
+              </h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyAllEggModes('many')}
+                  className="px-2.5 py-1 rounded-md border border-border font-mono text-[10px] uppercase tracking-wider text-muted-foreground hover:border-cyan hover:text-cyan transition-colors"
+                >
+                  All: Many times
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyAllEggModes('once')}
+                  className="px-2.5 py-1 rounded-md border border-border font-mono text-[10px] uppercase tracking-wider text-muted-foreground hover:border-cyan hover:text-cyan transition-colors"
+                >
+                  All: Once per visit
+                </button>
+              </div>
+            </div>
             <p className="font-mono text-xs text-muted-foreground mb-5">
-              Customize what visitors see the 1st, 2nd, and 3rd time they draw a capital &quot;G&quot; on Hero or press &quot;g&quot; three times.
+              Customize what visitors see the 1st, 2nd, and 3rd time they draw a capital &quot;G&quot; on Hero or press &quot;g&quot; three times, and whether each message repeats or appears once per site visit.
             </p>
             <div className="space-y-5">
               {easterEggSettings.map((s) => {
                 const displayValue = changed[s.key] ?? s.value
                 return (
-                  <div key={s.key}>
-                    <label className="block font-mono text-xs text-muted-foreground uppercase tracking-widest mb-2">
-                      {EASTER_EGG_LABELS[s.key]}
-                      <span className="ml-2 text-border normal-case">({s.key})</span>
-                    </label>
+                  <div key={s.key} className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="block font-mono text-xs text-muted-foreground uppercase tracking-widest">
+                        {EASTER_EGG_LABELS[s.key]}
+                        <span className="ml-2 text-border normal-case">({s.key})</span>
+                      </label>
+                      <div className="inline-flex rounded-lg border border-border bg-charcoal p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleChange(s.modeKey, 'many')}
+                          className={`px-2.5 py-1 rounded-md font-mono text-[10px] uppercase tracking-wider transition-colors ${
+                            s.modeValue === 'many'
+                              ? 'bg-cyan text-background font-semibold'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          Many times
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChange(s.modeKey, 'once')}
+                          className={`px-2.5 py-1 rounded-md font-mono text-[10px] uppercase tracking-wider transition-colors ${
+                            s.modeValue === 'once'
+                              ? 'bg-cyan text-background font-semibold'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          Once per visit
+                        </button>
+                      </div>
+                    </div>
                     <input
                       type="text"
                       value={displayValue}

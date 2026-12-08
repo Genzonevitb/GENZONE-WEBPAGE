@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EasterEggModal } from "@/components/genzone/EasterEggModal";
 import { Hero } from "@/components/genzone/Hero";
 import {
@@ -10,6 +10,21 @@ import {
   simplifyRuns,
   useGestureShape,
 } from "@/hooks/useGestureShape";
+
+let mockSiteConfig: Record<string, unknown> = {};
+
+vi.mock("@/lib/config-context", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/config-context")>();
+  return {
+    ...actual,
+    useSiteConfig: () => mockSiteConfig,
+  };
+});
+
+beforeEach(() => {
+  mockSiteConfig = {};
+  window.sessionStorage.clear();
+});
 
 function GestureHarness({
   onMatch,
@@ -346,15 +361,15 @@ describe("useGestureShape hook", () => {
 });
 
 describe("EasterEggModal and 1st/2nd/3rd progression", () => {
-  it("renders accessible dialog with tier badge, moves focus, and closes on Esc or click", () => {
+  it("renders accessible dialog without secret badge, moves focus, and closes on Esc or click", () => {
     const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const onClose = vi.fn();
-    render(<EasterEggModal open message="Custom zone message" attempt={2} onClose={onClose} />);
+    render(<EasterEggModal open message="Custom zone message" onClose={onClose} />);
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(screen.getByText("GenZone Secret · 2/3")).toBeInTheDocument();
+    expect(screen.queryByText(/GenZone Secret/i)).not.toBeInTheDocument();
     expect(screen.getByText("Custom zone message")).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "Escape" });
@@ -367,8 +382,9 @@ describe("EasterEggModal and 1st/2nd/3rd progression", () => {
 
   it("shows different 1st, 2nd, and 3rd messages across consecutive triggers", () => {
     const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    let now = 5000;
-    const perfSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const realNow = performance.now.bind(performance);
+    let timeOffset = 5000;
+    const perfSpy = vi.spyOn(performance, "now").mockImplementation(() => realNow() + timeOffset);
 
     render(<Hero ready />);
 
@@ -376,30 +392,127 @@ describe("EasterEggModal and 1st/2nd/3rd progression", () => {
     fireEvent.keyDown(window, { key: "g" });
     fireEvent.keyDown(window, { key: "g" });
     fireEvent.keyDown(window, { key: "g" });
-    expect(screen.getByText("GenZone Secret · 1/3")).toBeInTheDocument();
     expect(screen.getByText("You found it. Welcome to the zone.")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
 
     // 2nd time past debounce
-    now += 2500;
+    timeOffset += 2500;
     fireEvent.keyDown(window, { key: "g" });
     fireEvent.keyDown(window, { key: "g" });
     fireEvent.keyDown(window, { key: "g" });
-    expect(screen.getByText("GenZone Secret · 2/3")).toBeInTheDocument();
     expect(
       screen.getByText("Back again? Level 2 unlocked — you know the secret."),
     ).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
 
     // 3rd time past debounce
-    now += 2500;
+    timeOffset += 2500;
     fireEvent.keyDown(window, { key: "g" });
     fireEvent.keyDown(window, { key: "g" });
     fireEvent.keyDown(window, { key: "g" });
-    expect(screen.getByText("GenZone Secret · 3/3")).toBeInTheDocument();
     expect(
       screen.getByText("Third time's legendary. Official GenZone insider unlocked."),
     ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // 4th time in default "many" mode cycles back to 1st message
+    timeOffset += 2500;
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    expect(screen.getByText("You found it. Welcome to the zone.")).toBeInTheDocument();
+
+    getContextSpy.mockRestore();
+    perfSpy.mockRestore();
+  });
+
+  it("stops after each once-per-visit message and persists across remount within visit", async () => {
+    const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const realNow = performance.now.bind(performance);
+    let timeOffset = 5000;
+    const perfSpy = vi.spyOn(performance, "now").mockImplementation(() => realNow() + timeOffset);
+    mockSiteConfig = {
+      easter_egg_mode_1: "once",
+      easter_egg_mode_2: "once",
+      easter_egg_mode_3: "once",
+    };
+
+    const { unmount } = render(<Hero ready />);
+
+    // 1st
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    expect(screen.getByText("You found it. Welcome to the zone.")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // 2nd
+    timeOffset += 2500;
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    expect(
+      screen.getByText("Back again? Level 2 unlocked — you know the secret."),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // 3rd
+    timeOffset += 2500;
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    expect(
+      screen.getByText("Third time's legendary. Official GenZone insider unlocked."),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // 4th should NOT open since all 3 are once-per-visit
+    timeOffset += 2500;
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Reload / remount during same site visit stays exhausted
+    unmount();
+    render(<Hero ready />);
+    timeOffset += 2500;
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "g" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    getContextSpy.mockRestore();
+    perfSpy.mockRestore();
+  });
+
+  it("supports mixed frequency modes (1st/2nd once, 3rd repeating many times)", () => {
+    const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const realNow = performance.now.bind(performance);
+    let timeOffset = 5000;
+    const perfSpy = vi.spyOn(performance, "now").mockImplementation(() => realNow() + timeOffset);
+    mockSiteConfig = {
+      easter_egg_mode_1: "once",
+      easter_egg_mode_2: "once",
+      easter_egg_mode_3: "many",
+    };
+
+    render(<Hero ready />);
+
+    for (const expected of [
+      "You found it. Welcome to the zone.",
+      "Back again? Level 2 unlocked — you know the secret.",
+      "Third time's legendary. Official GenZone insider unlocked.",
+      "Third time's legendary. Official GenZone insider unlocked.",
+    ]) {
+      timeOffset += 2500;
+      fireEvent.keyDown(window, { key: "g" });
+      fireEvent.keyDown(window, { key: "g" });
+      fireEvent.keyDown(window, { key: "g" });
+      expect(screen.getByText(expected)).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "Escape" });
+    }
 
     getContextSpy.mockRestore();
     perfSpy.mockRestore();
