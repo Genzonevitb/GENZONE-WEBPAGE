@@ -118,6 +118,24 @@ describe("useGestureShape pure helpers", () => {
       ]),
     ).toBe("ULDRUL");
 
+    // Compact 32x36px phone glyph-sized G
+    expect(
+      recognizeGesturePoints(
+        [
+          { x: 48, y: 12 },
+          { x: 32, y: 12 },
+          { x: 20, y: 14 },
+          { x: 20, y: 30 },
+          { x: 20, y: 48 },
+          { x: 35, y: 48 },
+          { x: 50, y: 48 },
+          { x: 50, y: 34 },
+          { x: 36, y: 34 },
+        ],
+        6,
+      ),
+    ).toBe("LDRUL");
+
     // Compact 70px tall G tracing glyph
     expect(
       recognizeGesturePoints([
@@ -272,6 +290,27 @@ describe("useGestureShape hook", () => {
       dispatchPointer(zone, "pointermove", 125, 105, 1);
       dispatchPointer(zone, "pointerup", 125, 105, 1);
     });
+    expect(onMatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("tracks touch strokes via window fallback when pointer leaves zone without setPointerCapture", () => {
+    const onMatch = vi.fn();
+    render(<GestureHarness onMatch={onMatch} />);
+    const zone = screen.getByTestId("zone");
+    zone.setPointerCapture = () => {
+      throw new Error("Unsupported in WebView");
+    };
+
+    act(() => {
+      dispatchPointer(zone, "pointerdown", 60, 14, 7, "touch");
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 25, 16, 7, "touch");
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 25, 58, 7, "touch");
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 65, 58, 7, "touch");
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 65, 38, 7, "touch");
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 42, 38, 7, "touch");
+      dispatchPointer(window as unknown as HTMLElement, "pointerup", 40, 38, 7, "touch");
+    });
+
     expect(onMatch).toHaveBeenCalledTimes(1);
   });
 

@@ -16,6 +16,8 @@ export const DEFAULT_PATTERNS = [
   "DLDRUL",
   "LDRULD",
   "ULDRULD",
+  "LDRULU",
+  "ULDRULU",
   "LDRULR",
   "ULDRULR",
   "LDRURL",
@@ -47,15 +49,46 @@ export function classifyDirection(dx: number, dy: number): GestureDirection {
   return dy < 0 ? "U" : "D";
 }
 
+function getBounds(points: ReadonlyArray<{ x: number; y: number }>) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let totalPathLen = 0;
+
+  for (let i = 0; i < points.length; i += 1) {
+    const pt = points[i];
+    if (!pt) continue;
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+    if (i > 0) {
+      const prev = points[i - 1];
+      if (prev) totalPathLen += Math.hypot(pt.x - prev.x, pt.y - prev.y);
+    }
+  }
+
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    width: maxX - minX,
+    height: maxY - minY,
+    totalPathLen,
+  };
+}
+
 /**
- * Coalesces tiny sandwiched hand wobbles (A -> micro-blip -> A), drops short
+ * Coalesces tiny sandwiched wobbles (A -> micro-blip -> A), drops short
  * jitter runs shorter than `minSegment`, and merges consecutive equal directions.
  */
 export function simplifyRuns(
   runs: readonly GestureRun[],
   minSegment = DEFAULT_MIN_SEGMENT,
 ): string {
-  const blipThreshold = Math.min(16, minSegment * 0.85);
+  const blipThreshold = Math.min(16, Math.max(8, minSegment * 0.85));
   let working: GestureRun[] = runs.map((r) => ({ ...r }));
 
   let changed = true;
@@ -99,40 +132,21 @@ export function simplifyRuns(
   return merged.join("");
 }
 
-function getBounds(points: ReadonlyArray<{ x: number; y: number }>) {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let totalPathLen = 0;
-
-  for (let i = 0; i < points.length; i += 1) {
-    const pt = points[i];
-    if (!pt) continue;
-    if (pt.x < minX) minX = pt.x;
-    if (pt.x > maxX) maxX = pt.x;
-    if (pt.y < minY) minY = pt.y;
-    if (pt.y > maxY) maxY = pt.y;
-    if (i > 0) {
-      const prev = points[i - 1];
-      if (prev) totalPathLen += Math.hypot(pt.x - prev.x, pt.y - prev.y);
-    }
-  }
-
-  return {
-    minX,
-    maxX,
-    minY,
-    maxY,
-    width: maxX - minX,
-    height: maxY - minY,
-    totalPathLen,
-  };
+function adaptiveMinSegment(
+  points: ReadonlyArray<{ x: number; y: number }>,
+  baseMinSegment: number,
+): number {
+  if (points.length < 2) return baseMinSegment;
+  const { width, height } = getBounds(points);
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return baseMinSegment;
+  const minDim = Math.min(width, height);
+  // Allow compact mobile finger/glyph-sized "G"s (~30-60px) while filtering jitter on large strokes
+  return Math.min(baseMinSegment, Math.max(9, Math.round(minDim * 0.24)));
 }
 
 /**
  * Validates geometric invariants of a single-stroke capital "G" so natural human
- * curves/hooks succeed while closed circles ("O"), "C"s, lines, and scribbles fail.
+ * curves/compact phone strokes succeed while closed circles ("O"), "C"s, lines, and scribbles fail.
  */
 export function isValidCapitalG(
   points: ReadonlyArray<{ x: number; y: number }>,
@@ -142,8 +156,8 @@ export function isValidCapitalG(
   const end = points[points.length - 1];
   if (!start || !end || points.length < 4) return false;
 
-  const { minX, maxX, minY, maxY, width, height, totalPathLen } = getBounds(points);
-  if (width < Math.max(30, minSegment * 1.5) || height < Math.max(36, minSegment * 1.9)) {
+  const { minX, minY, maxY, width, height, totalPathLen } = getBounds(points);
+  if (width < Math.max(22, minSegment * 1.3) || height < Math.max(26, minSegment * 1.5)) {
     return false;
   }
 
@@ -158,7 +172,7 @@ export function isValidCapitalG(
   let idxLeft = 0;
   for (let i = 0; i < points.length; i += 1) {
     const pt = points[i];
-    if (pt && pt.x <= minX + width * 0.28) {
+    if (pt && pt.x <= minX + width * 0.3) {
       idxLeft = i;
       break;
     }
@@ -176,7 +190,7 @@ export function isValidCapitalG(
   const turnPt = turnIdx >= 0 ? points[turnIdx] : undefined;
   if (!turnPt) return false;
 
-  // Crossbar must pull inward left after the lower-right turn (supports slight right-back return too)
+  // Crossbar must pull inward left after the lower-right turn
   let minXAfterTurn = Infinity;
   let minYAfterTurn = Infinity;
   for (let i = turnIdx; i < points.length; i += 1) {
@@ -186,17 +200,17 @@ export function isValidCapitalG(
     if (pt.y < minYAfterTurn) minYAfterTurn = pt.y;
   }
 
-  if (turnPt.x - minXAfterTurn < Math.max(12, width * 0.14)) return false;
-  if (maxY - minYAfterTurn < height * 0.15) return false;
+  if (turnPt.x - minXAfterTurn < Math.max(10, width * 0.14)) return false;
+  if (maxY - minYAfterTurn < height * 0.14) return false;
 
   const endRelY = (end.y - minY) / height;
   const barInwardRelX = (minXAfterTurn - minX) / width;
   if (endRelY < 0.18 || endRelY > 0.88) return false;
-  if (barInwardRelX < 0.05 || barInwardRelX > 0.86) return false;
+  if (barInwardRelX < -0.1 || barInwardRelX > 0.86) return false;
 
   // Reject closed circles returning near top-start
   const closeDist = Math.hypot(end.x - start.x, end.y - start.y);
-  if (closeDist < Math.max(16, height * 0.18)) return false;
+  if (closeDist < Math.max(14, height * 0.18)) return false;
 
   return true;
 }
@@ -215,11 +229,10 @@ function parseOpenC(
   if (!start || !end) return null;
 
   const { minX, maxX, minY, maxY, width, height, totalPathLen } = getBounds(points);
-  if (width < 28 || height < 38) return null;
-  if (totalPathLen > 3.6 * Math.max(width, height)) return null;
+  if (width < 20 || height < 26) return null;
+  if (totalPathLen > 3.8 * Math.max(width, height)) return null;
   if ((start.y - minY) / height > 0.45) return null;
   if ((end.y - minY) / height < 0.45) return null;
-  // Open on the right (doesn't close back onto start)
   if (Math.hypot(end.x - start.x, end.y - start.y) < height * 0.3) return null;
 
   return { minX, maxX, minY, maxY };
@@ -243,12 +256,12 @@ function completesCWithCrossbar(
   const cW = cBox.maxX - cBox.minX;
   const cH = cBox.maxY - cBox.minY;
   const dx = Math.abs(end.x - start.x);
-  if (dx < Math.max(14, cW * 0.18)) return false;
+  if (dx < Math.max(10, cW * 0.16)) return false;
 
   const midX = (start.x + end.x) / 2;
   const midY = (start.y + end.y) / 2;
-  const inHorizBand = midX >= cBox.minX + cW * 0.25 && midX <= cBox.maxX + cW * 0.35;
-  const inVertBand = midY >= cBox.minY + cH * 0.2 && midY <= cBox.maxY - cH * 0.1;
+  const inHorizBand = midX >= cBox.minX + cW * 0.2 && midX <= cBox.maxX + cW * 0.4;
+  const inVertBand = midY >= cBox.minY + cH * 0.18 && midY <= cBox.maxY - cH * 0.08;
   return inHorizBand && inVertBand;
 }
 
@@ -291,8 +304,9 @@ export function recognizeGesturePoints(
   const last = points[points.length - 1];
   if (last) sampled.push(last);
 
-  const pattern = simplifyRuns(runs, minSegment);
-  if (CAPITAL_G_PATTERNS.has(pattern) && !isValidCapitalG(sampled, minSegment)) {
+  const effectiveMin = adaptiveMinSegment(sampled, minSegment);
+  const pattern = simplifyRuns(runs, effectiveMin);
+  if (CAPITAL_G_PATTERNS.has(pattern) && !isValidCapitalG(sampled, effectiveMin)) {
     return "";
   }
   return pattern;
@@ -311,8 +325,8 @@ export interface UseGestureShapeOptions {
 
 /**
  * Recognizes a capital "G" gesture via Pointer Events only. Supports single-stroke
- * curved/wobbly "G"s as well as quick 2-stroke "C" + crossbar "G"s. Uses refs
- * internally so pointermove triggers zero React re-renders.
+ * curved/wobbly/compact mobile "G"s as well as 2-stroke "C" + crossbar "G"s.
+ * Uses refs internally so pointermove triggers zero React re-renders.
  */
 export function useGestureShape({
   targetRef,
@@ -346,6 +360,8 @@ export function useGestureShape({
 
   useEffect(() => {
     const el = targetRef.current;
+    const handledEvents = new WeakSet<Event>();
+    let windowTrackingAttached = false;
 
     const clearFadeTimer = () => {
       if (fadeTimerRef.current !== null) {
@@ -393,7 +409,16 @@ export function useGestureShape({
       }
     };
 
+    const detachWindowTracking = () => {
+      if (!windowTrackingAttached) return;
+      windowTrackingAttached = false;
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
+    };
+
     const resetStroke = (immediateTrail = false) => {
+      detachWindowTracking();
       if (activePointerIdRef.current !== null) {
         releaseCaptureSafe(activePointerIdRef.current);
         activePointerIdRef.current = null;
@@ -404,13 +429,12 @@ export function useGestureShape({
       fadeOutTrail(immediateTrail);
     };
 
-    if (!el || !enabled) {
-      pendingCRef.current = null;
-      resetStroke(true);
-      return () => {
-        clearFadeTimer();
-      };
-    }
+    const handleTouchMove = (e: TouchEvent) => {
+      // Prevent iOS Safari / Android Chrome scroll takeover while drawing inside the zone
+      if (activePointerIdRef.current !== null && e.touches.length <= 1 && e.cancelable) {
+        e.preventDefault();
+      }
+    };
 
     const handlePointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -421,7 +445,6 @@ export function useGestureShape({
         return;
       }
 
-      // Stop browser native text-selection / image-drag from interrupting mouse strokes
       if (e.pointerType === "mouse" && e.cancelable) {
         e.preventDefault();
       }
@@ -434,13 +457,21 @@ export function useGestureShape({
       runsRef.current = [];
 
       try {
-        el.setPointerCapture?.(e.pointerId);
+        el?.setPointerCapture?.(e.pointerId);
       } catch {
         // Synthetic events outside native pointer stream may throw NotFoundError
       }
 
+      // Attach temporary window fallback listeners in case mobile WebView skips capture
+      if (!windowTrackingAttached) {
+        windowTrackingAttached = true;
+        window.addEventListener("pointermove", handlePointerMove);
+        window.addEventListener("pointerup", handlePointerUp);
+        window.addEventListener("pointercancel", handlePointerCancel);
+      }
+
       const pathEl = trailRef.current?.current;
-      if (pathEl) {
+      if (pathEl && el) {
         const rect = el.getBoundingClientRect();
         rectRef.current = { left: rect.left, top: rect.top };
         const x = Math.round((e.clientX - rect.left) * 10) / 10;
@@ -453,7 +484,9 @@ export function useGestureShape({
       }
     };
 
-    const handlePointerMove = (e: PointerEvent) => {
+    function handlePointerMove(e: PointerEvent) {
+      if (handledEvents.has(e)) return;
+      handledEvents.add(e);
       if (activePointerIdRef.current !== e.pointerId) return;
 
       const pathEl = trailRef.current?.current;
@@ -469,10 +502,12 @@ export function useGestureShape({
         }
       }
 
+      // On phone screens use a slightly finer 6px step when moving on touch so small strokes register cleanly
+      const stepMinDist = e.pointerType === "touch" ? Math.min(minDistance, 6) : minDistance;
       const dx = e.clientX - lastSampleRef.current.x;
       const dy = e.clientY - lastSampleRef.current.y;
       const dist = Math.hypot(dx, dy);
-      if (dist < minDistance) return;
+      if (dist < stepMinDist) return;
 
       lastSampleRef.current = { x: e.clientX, y: e.clientY };
       sampledPointsRef.current.push({ x: e.clientX, y: e.clientY });
@@ -484,15 +519,18 @@ export function useGestureShape({
       } else {
         runs.push({ dir, length: dist });
       }
-    };
+    }
 
-    const handlePointerUp = (e: PointerEvent) => {
+    function handlePointerUp(e: PointerEvent) {
+      if (handledEvents.has(e)) return;
+      handledEvents.add(e);
       if (activePointerIdRef.current !== e.pointerId) return;
 
+      const stepMinDist = e.pointerType === "touch" ? Math.min(minDistance, 6) : minDistance;
       const dx = e.clientX - lastSampleRef.current.x;
       const dy = e.clientY - lastSampleRef.current.y;
       const dist = Math.hypot(dx, dy);
-      if (dist >= minDistance) {
+      if (dist >= stepMinDist) {
         const dir = classifyDirection(dx, dy);
         const runs = runsRef.current;
         const tail = runs[runs.length - 1];
@@ -506,7 +544,8 @@ export function useGestureShape({
       const pts = [...sampledPointsRef.current, { x: e.clientX, y: e.clientY }];
       const now = performance.now();
       const duration = now - startTimeRef.current;
-      const candidate = simplifyRuns(runsRef.current, minSegment);
+      const effectiveMin = adaptiveMinSegment(pts, minSegment);
+      const candidate = simplifyRuns(runsRef.current, effectiveMin);
       resetStroke(false);
 
       if (duration > maxDurationMs) {
@@ -516,7 +555,7 @@ export function useGestureShape({
 
       const isSingleG =
         patternsRef.current.includes(candidate) &&
-        (!CAPITAL_G_PATTERNS.has(candidate) || isValidCapitalG(pts, minSegment));
+        (!CAPITAL_G_PATTERNS.has(candidate) || isValidCapitalG(pts, effectiveMin));
 
       if (isSingleG) {
         pendingCRef.current = null;
@@ -524,7 +563,6 @@ export function useGestureShape({
         return;
       }
 
-      // Check 2-stroke "C" + crossbar completion when default G patterns are active
       const usesDefaultG = patternsRef.current.includes("LDRUL");
       if (usesDefaultG) {
         const pending = pendingCRef.current;
@@ -541,23 +579,35 @@ export function useGestureShape({
         const cCandidate = parseOpenC(pts, candidate);
         pendingCRef.current = cCandidate ? { ...cCandidate, time: now } : null;
       }
-    };
+    }
 
-    const handlePointerCancel = (e: PointerEvent) => {
+    function handlePointerCancel(e: PointerEvent) {
+      if (handledEvents.has(e)) return;
+      handledEvents.add(e);
       if (activePointerIdRef.current !== e.pointerId) return;
       resetStroke(false);
-    };
+    }
+
+    if (!el || !enabled) {
+      pendingCRef.current = null;
+      resetStroke(true);
+      return () => {
+        clearFadeTimer();
+      };
+    }
 
     el.addEventListener("pointerdown", handlePointerDown);
     el.addEventListener("pointermove", handlePointerMove);
     el.addEventListener("pointerup", handlePointerUp);
     el.addEventListener("pointercancel", handlePointerCancel);
+    el.addEventListener("touchmove", handleTouchMove, { passive: false });
 
     return () => {
       el.removeEventListener("pointerdown", handlePointerDown);
       el.removeEventListener("pointermove", handlePointerMove);
       el.removeEventListener("pointerup", handlePointerUp);
       el.removeEventListener("pointercancel", handlePointerCancel);
+      el.removeEventListener("touchmove", handleTouchMove);
       resetStroke(true);
     };
   }, [targetRef, enabled, minDistance, minSegment, maxDurationMs]);

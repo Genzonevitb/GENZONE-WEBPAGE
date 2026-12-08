@@ -18,7 +18,7 @@ export function Hero({
 }) {
   const ref = useRef<HTMLElement>(null);
   const gestureZoneRef = useRef<HTMLSpanElement>(null);
-  const logoZoneRef = useRef<HTMLDivElement>(null);
+  const logoZoneRef = useRef<HTMLSpanElement>(null);
   const trailPathRef = useRef<SVGPathElement>(null);
   const logoTrailPathRef = useRef<SVGPathElement>(null);
   const trailGradientId = useId();
@@ -198,7 +198,12 @@ export function Hero({
                       data-easter-egg-zone="true"
                       role="presentation"
                       className="block absolute -left-4 -top-12 z-10 h-[200px] w-[220px] sm:-left-10 sm:-top-20 sm:h-[320px] sm:w-[320px]"
-                      style={{ touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
+                      style={{
+                        touchAction: "none",
+                        userSelect: "none",
+                        WebkitUserSelect: "none",
+                        WebkitTouchCallout: "none",
+                      }}
                     >
                       <svg
                         className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
@@ -248,7 +253,6 @@ export function Hero({
         </motion.div>
 
         <motion.div
-          ref={logoZoneRef}
           className="relative mx-auto w-[min(56vw,230px)] sm:w-[min(66vw,340px)] md:w-[min(80vw,520px)] select-none"
           style={{ rotateX: rx, rotateY: ry, scale: scaleLogo, transformPerspective: 900 }}
           initial={reduce ? false : { opacity: 0, scale: 0.6 }}
@@ -261,36 +265,51 @@ export function Hero({
               src={logoUrl!}
               alt="GenZone logo"
               draggable={false}
-              className="logo-glow relative w-full mix-blend-screen select-none"
+              className="logo-glow pointer-events-none relative w-full mix-blend-screen select-none"
               onError={() => setLogoError(true)}
             />
           ) : (
-            <div className="logo-glow relative flex items-center justify-center py-12 select-none">
+            <div className="logo-glow pointer-events-none relative flex items-center justify-center py-12 select-none">
               <span className="font-display text-[clamp(2.5rem,10vw,6rem)] font-black tracking-tight text-white">
                 GEN<span className="text-neon">ZONE</span>
               </span>
             </div>
           )}
-          <svg
-            className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id={logoTrailGradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FF168A" stopOpacity="0.8" />
-                <stop offset="100%" stopColor="#00D9FF" stopOpacity="0.8" />
-              </linearGradient>
-            </defs>
-            <path
-              ref={logoTrailPathRef}
-              fill="none"
-              stroke={`url(#${logoTrailGradientId})`}
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ opacity: 0 }}
-            />
-          </svg>
+          {!overlayOpen && (
+            <span
+              ref={logoZoneRef}
+              data-easter-egg-logo-zone="true"
+              role="presentation"
+              className="absolute inset-[10%] z-10 block sm:inset-0"
+              style={{
+                touchAction: "none",
+                userSelect: "none",
+                WebkitUserSelect: "none",
+                WebkitTouchCallout: "none",
+              }}
+            >
+              <svg
+                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={logoTrailGradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#FF168A" stopOpacity="0.8" />
+                    <stop offset="100%" stopColor="#00D9FF" stopOpacity="0.8" />
+                  </linearGradient>
+                </defs>
+                <path
+                  ref={logoTrailPathRef}
+                  fill="none"
+                  stroke={`url(#${logoTrailGradientId})`}
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ opacity: 0 }}
+                />
+              </svg>
+            </span>
+          )}
         </motion.div>
       </div>
 
