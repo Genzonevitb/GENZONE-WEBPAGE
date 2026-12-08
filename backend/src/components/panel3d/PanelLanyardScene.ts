@@ -638,75 +638,113 @@ function parseHexRgb(hex: string): [number, number, number] {
 }
 
 function paintStrap(canvas: HTMLCanvasElement, strapHex: string, strapColor2Hex: string, pattern: string): number {
-  const across = 256, along = across * 2;
+  const across = 256, along = across * 4;
   canvas.width = across; canvas.height = along;
   const ctx = canvas.getContext('2d')!;
-  const [r, g, b] = parseHexRgb(strapHex);
 
-  // Cylindrical lighting gradient across width (dark edges, highlighted center)
-  const baseGrad = ctx.createLinearGradient(0, 0, across, 0);
-  baseGrad.addColorStop(0, toCssRgb(r * 0.72, g * 0.72, b * 0.72));
-  baseGrad.addColorStop(0.12, toCssRgb(r * 0.9, g * 0.9, b * 0.9));
-  baseGrad.addColorStop(0.5, toCssRgb(r, g, b));
-  baseGrad.addColorStop(0.88, toCssRgb(r * 0.9, g * 0.9, b * 0.9));
-  baseGrad.addColorStop(1, toCssRgb(r * 0.72, g * 0.72, b * 0.72));
-  ctx.fillStyle = baseGrad;
+  // 1. Rich dark maroon / burgundy gradient background matching user sample
+  const bgGrad = ctx.createLinearGradient(0, 0, across, 0);
+  bgGrad.addColorStop(0, '#260103');
+  bgGrad.addColorStop(0.3, '#3b0307');
+  bgGrad.addColorStop(0.5, '#4a0408');
+  bgGrad.addColorStop(0.7, '#3b0307');
+  bgGrad.addColorStop(1, '#260103');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, across, along);
 
-  // Woven twill / herringbone texture lines
-  const lum = luminance(r, g, b);
-  const inkDark = lum > 0.5 ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.25)';
-  const inkLight = lum > 0.5 ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.08)';
+  // Subtle wave curve shading across the strap length
+  ctx.fillStyle = 'rgba(70, 4, 12, 0.4)';
+  for (let y = 0; y < along; y += 100) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(across * 0.3, y + 30, across * 0.7, y + 70, across, y + 100);
+    ctx.lineTo(across, y + 140);
+    ctx.bezierCurveTo(across * 0.7, y + 110, across * 0.3, y + 70, 0, y + 40);
+    ctx.closePath();
+    ctx.fill();
+  }
 
-  // Ribbed longitudinal weave lines
-  ctx.fillStyle = inkDark;
+  // Woven fabric texture lines
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
   for (let x = 0; x < across; x += 6) {
     ctx.fillRect(x, 0, 1.5, along);
   }
-
-  // Cross stitch texture
   for (let y = 0; y < along; y += 4) {
-    ctx.fillStyle = (y % 8 === 0) ? inkDark : inkLight;
+    ctx.fillStyle = (y % 8 === 0) ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.03)';
     ctx.fillRect(0, y, across, 1.2);
   }
 
-  // Heavy woven selvedge edge borders
-  ctx.fillStyle = inkDark;
-  ctx.fillRect(0, 0, across * 0.08, along);
-  ctx.fillRect(across * 0.92, 0, across * 0.08, along);
+  // Selvedge borders
+  ctx.fillStyle = 'rgba(10, 0, 1, 0.7)';
+  ctx.fillRect(0, 0, across * 0.05, along);
+  ctx.fillRect(across * 0.95, 0, across * 0.05, along);
 
-  // Seam stitch line on borders
-  ctx.fillStyle = lum > 0.5 ? '#ffffff' : '#000000';
-  ctx.globalAlpha = 0.35;
-  for (let y = 2; y < along; y += 8) {
-    ctx.fillRect(across * 0.08 + 1, y, 2, 4);
-    ctx.fillRect(across * 0.92 - 3, y, 2, 4);
-  }
-  ctx.globalAlpha = 1;
+  // 2. Render exact sample banner layout perfectly centered along the strap width
+  ctx.save();
+  ctx.translate(across / 2, along / 2);
+  ctx.rotate(-Math.PI / 2);
 
-  if (pattern === 'stripes') {
-    const [r2, g2, b2] = parseHexRgb(strapColor2Hex);
-    ctx.fillStyle = toCssRgb(r2, g2, b2, 0.75);
-    for (let y = -across; y < along + across; y += 32) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(across, y + across * 0.7);
-      ctx.lineTo(across, y + across * 0.7 + 14);
-      ctx.lineTo(0, y + 14);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (pattern === 'text') {
+  const tileSpacing = 600;
+  for (let offset = -along / 2 + 150; offset < along / 2; offset += tileSpacing) {
     ctx.save();
-    ctx.translate(across / 2, along / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.font = "900 24px 'Unbounded', 'Space Grotesk', sans-serif";
-    ctx.fillStyle = lum > 0.5 ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.7)';
+    ctx.translate(offset, 0);
+
+    // 1. Year "26 - 27" on the left
+    ctx.font = "600 24px 'JetBrains Mono', monospace";
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('GENZONE ✦', 0, 0);
+    ctx.fillText('26 – 27', -200, 0);
+
+    // 2. Big, fully visible GenZone Logo Badge
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(-60, 0, 48, 0, Math.PI * 2);
+    const logoGrad = ctx.createLinearGradient(-108, -48, -12, 48);
+    logoGrad.addColorStop(0, '#00f0ff');
+    logoGrad.addColorStop(0.5, '#ff007f');
+    logoGrad.addColorStop(1, '#ffe600');
+    ctx.fillStyle = logoGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(-60, 0, 41, 0, Math.PI * 2);
+    ctx.fillStyle = '#110103';
+    ctx.fill();
+
+    ctx.font = "900 18px 'Unbounded', sans-serif";
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 8;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GEN', -60, -10);
+    ctx.fillText('ZONE', -60, 10);
+    ctx.restore();
+
+    // 3. Slogan "Turning trends into traditions" in the middle
+    ctx.font = "italic 400 24px 'Space Grotesk', serif";
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Turning trends into traditions', 70, 0);
+
+    // 4. Bold white "GenZone" text on the right
+    ctx.font = "900 56px 'Unbounded', 'Space Grotesk', system-ui, sans-serif";
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+    ctx.shadowBlur = 14;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GenZone', 280, 0);
+
     ctx.restore();
   }
+
+  ctx.restore();
 
   return along / across; // tileRatio
 }
@@ -908,7 +946,8 @@ export class PanelLanyardScene {
     this.updateFoilUniforms(foilUniforms);
 
     // Paint strap
-    const tileRatio = paintStrap(strapCanvas, cfg.strapColor, cfg.strapColor2, cfg.strapPattern);
+    const strapHex = (member?.card_overrides?.strapColor as string) || cfg.strapColor;
+    const tileRatio = paintStrap(strapCanvas, strapHex, cfg.strapColor2, cfg.strapPattern);
     this.weave.repeat.set(2, 2 * tileRatio);
     strapTexture.needsUpdate = true;
 

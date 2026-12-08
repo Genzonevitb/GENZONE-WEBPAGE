@@ -1,9 +1,9 @@
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
-export const accentText = { cyan: "text-cyan", pink: "text-pink", yellow: "text-yellow" } as const;
-export const accentBg = { cyan: "bg-cyan", pink: "bg-pink", yellow: "bg-yellow" } as const;
-export const accentBorder = { cyan: "border-cyan", pink: "border-pink", yellow: "border-yellow" } as const;
+export const accentText: Record<string, string> = { cyan: "text-cyan", pink: "text-pink", yellow: "text-yellow", green: "text-emerald-400" };
+export const accentBg: Record<string, string> = { cyan: "bg-cyan", pink: "bg-pink", yellow: "bg-yellow", green: "bg-emerald-500" };
+export const accentBorder: Record<string, string> = { cyan: "border-cyan", pink: "border-pink", yellow: "border-yellow", green: "border-emerald-500" };
 
 export function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
   const reduce = useReducedMotion();

@@ -7,6 +7,7 @@ import GridMotion from "@/components/gallery/GridMotion";
 import { supabase } from "@/lib/supabase";
 import { accentBg, accentBorder, accentText, Reveal, SectionTag, SplitHeading } from "./shared";
 import { useSiteConfig } from "@/lib/config-context";
+import { Map, MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/mapcn-marker-tooltip";
 import {
   X,
   ChevronLeft,
@@ -1807,9 +1808,6 @@ function PanelMemberPopup({
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="font-mono text-[10px] text-white/50 px-1">
-                {currentIndex + 1}/{members.length}
-              </span>
               <button
                 onClick={handleNext}
                 title="Next member"
@@ -2060,17 +2058,19 @@ const TOP_FACULTY: DbMember[] = [
     id: "faculty-anurag",
     name: "Anurag Tiwari",
     role: "Faculty Coordinator",
-    accent: "pink",
+    accent: "green",
     portrait_url: null,
     sort_order: -2,
+    card_overrides: { strapColor: "#1D1D00" },
   },
   {
     id: "faculty-arindum",
     name: "Arindum Dutta",
     role: "Faculty Co-coordinator",
-    accent: "cyan",
+    accent: "green",
     portrait_url: null,
     sort_order: -1,
+    card_overrides: { strapColor: "#1D1D00" },
   },
 ];
 
@@ -2092,7 +2092,7 @@ const TECHNICAL_TEAM_DEFAULT: DbMember = {
     },
     {
       id: "tech-colead-pranjal",
-      name: "Pranjal Tiwari",
+      name: "Pranjal Singh",
       role: "Technical Co-Lead",
       accent: "cyan",
       portrait_url: null,
@@ -2302,18 +2302,39 @@ const PHOTOGRAPHY_TEAM_DEFAULT: DbMember = {
 };
 
 function processPanelMembers(list: DbMember[]): DbMember[] {
+  // Ensure any member with a faculty role or department gets dark olive green strap and green card theme
+  list.forEach((m) => {
+    if (m.role?.toLowerCase().includes("faculty") || m.department?.toLowerCase().includes("faculty")) {
+      m.accent = "green";
+      m.card_overrides = { ...(m.card_overrides || {}), strapColor: "#1D1D00" };
+    } else {
+      m.accent = "cyan";
+    }
+
+  });
+
   let anurag = list.find((m) => m.name.toLowerCase().includes("anurag tiwari"));
   if (!anurag) {
     anurag = TOP_FACULTY[0];
   } else {
-    anurag = { ...anurag, role: "Faculty Coordinator" };
+    anurag = {
+      ...anurag,
+      role: "Faculty Coordinator",
+      accent: "green",
+      card_overrides: { ...(anurag.card_overrides || {}), strapColor: "#1D1D00" },
+    };
   }
 
   let arindum = list.find((m) => m.name.toLowerCase().includes("arindum dutta"));
   if (!arindum) {
     arindum = TOP_FACULTY[1];
   } else {
-    arindum = { ...arindum, role: "Faculty Co-coordinator" };
+    arindum = {
+      ...arindum,
+      role: "Faculty Co-coordinator",
+      accent: "green",
+      card_overrides: { ...(arindum.card_overrides || {}), strapColor: "#1D1D00" },
+    };
   }
 
   // Technical Team
@@ -2321,7 +2342,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const pranjalInDb = list.find(
     (m) =>
       m.name.toLowerCase().includes("pranjal") &&
-      (m.role.toLowerCase().includes("tech") || m.name.toLowerCase().includes("tiwari"))
+      (m.role.toLowerCase().includes("tech") || m.name.toLowerCase().includes("tiwari") || m.name.toLowerCase().includes("singh"))
   );
   const techHeadInDb = list.find(
     (m) =>
@@ -2333,24 +2354,31 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(krrishInDb || TECHNICAL_TEAM_DEFAULT.subMembers![0]),
     name: "Krrish Kumar",
     role: "Technical Lead",
-    accent: krrishInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const pranjalMember: DbMember = {
     ...(pranjalInDb || TECHNICAL_TEAM_DEFAULT.subMembers![1]),
-    name: "Pranjal Tiwari",
+    name: pranjalInDb?.name || "Pranjal Singh",
     role: "Technical Co-Lead",
-    accent: pranjalInDb?.accent || "cyan",
+    accent: "cyan",
   };
+
+  const extraTechMembers = list.filter(
+    (m) =>
+      (m.team?.toLowerCase() === "technical team" || m.department?.toLowerCase() === "technical team") &&
+      !m.name.toLowerCase().includes("krrish") &&
+      !m.name.toLowerCase().includes("pranjal")
+  );
 
   const techTeamCard: DbMember = {
     id: techHeadInDb?.id || "tech-team",
     name: "Technical Team",
     role: "Technical Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: techHeadInDb?.portrait_url || krrishMember.portrait_url || pranjalMember.portrait_url || null,
     sort_order: techHeadInDb?.sort_order ?? 10,
-    subMembers: [krrishMember, pranjalMember],
+    subMembers: [krrishMember, pranjalMember, ...extraTechMembers],
   };
 
   // Event Management Team
@@ -2366,24 +2394,31 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(nishchayInDb || EVENTS_TEAM_DEFAULT.subMembers![0]),
     name: "Nishchay",
     role: "Event Management Lead",
-    accent: nishchayInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const nishithaMember: DbMember = {
     ...(nishithaInDb || EVENTS_TEAM_DEFAULT.subMembers![1]),
     name: "Nishitha",
     role: "Event Management Co-Lead",
-    accent: nishithaInDb?.accent || "cyan",
+    accent: "cyan",
   };
+
+  const extraEventMembers = list.filter(
+    (m) =>
+      (m.team?.toLowerCase() === "event management team" || m.department?.toLowerCase() === "event management team") &&
+      !m.name.toLowerCase().includes("nishchay") &&
+      !m.name.toLowerCase().includes("nishitha")
+  );
 
   const eventsTeamCard: DbMember = {
     id: eventHeadInDb?.id || "events-team",
     name: "Event Management Team",
     role: "Event Management Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url: eventHeadInDb?.portrait_url || nishchayMember.portrait_url || nishithaMember.portrait_url || null,
     sort_order: eventHeadInDb?.sort_order ?? 12,
-    subMembers: [nishchayMember, nishithaMember],
+    subMembers: [nishchayMember, nishithaMember, ...extraEventMembers],
   };
 
   // Social Media Team
@@ -2399,24 +2434,31 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(parthInDb || SOCIAL_TEAM_DEFAULT.subMembers![0]),
     name: "Parth",
     role: "Social Media Lead",
-    accent: parthInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const divyamMember: DbMember = {
     ...(divyamInDb || SOCIAL_TEAM_DEFAULT.subMembers![1]),
     name: "Divyam",
     role: "Social Media Co-Lead",
-    accent: divyamInDb?.accent || "pink",
+    accent: "cyan",
   };
+
+  const extraSocialMembers = list.filter(
+    (m) =>
+      (m.team?.toLowerCase() === "social media team" || m.department?.toLowerCase() === "social media team") &&
+      !m.name.toLowerCase().includes("parth") &&
+      !m.name.toLowerCase().includes("divyam")
+  );
 
   const socialTeamCard: DbMember = {
     id: socialHeadInDb?.id || "social-team",
     name: "Social Media Team",
     role: "Social Media Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: socialHeadInDb?.portrait_url || parthMember.portrait_url || divyamMember.portrait_url || null,
     sort_order: socialHeadInDb?.sort_order ?? 14,
-    subMembers: [parthMember, divyamMember],
+    subMembers: [parthMember, divyamMember, ...extraSocialMembers],
   };
 
   // Design Team
@@ -2437,24 +2479,31 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(ayushInDb || DESIGN_TEAM_DEFAULT.subMembers![0]),
     name: "Ayush",
     role: "Design Lead",
-    accent: ayushInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const pranjalDesignMember: DbMember = {
     ...(designPranjalInDb || DESIGN_TEAM_DEFAULT.subMembers![1]),
     name: "Pranjal",
     role: "Design Co-Lead",
-    accent: designPranjalInDb?.accent || "cyan",
+    accent: "cyan",
   };
+
+  const extraDesignMembers = list.filter(
+    (m) =>
+      (m.team?.toLowerCase() === "design team" || m.department?.toLowerCase() === "design team") &&
+      !m.name.toLowerCase().includes("ayush") &&
+      !m.name.toLowerCase().includes("pranjal")
+  );
 
   const designTeamCard: DbMember = {
     id: designHeadInDb?.id || "design-team",
     name: "Design Team",
     role: "Design Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url: designHeadInDb?.portrait_url || ayushMember.portrait_url || pranjalDesignMember.portrait_url || null,
     sort_order: designHeadInDb?.sort_order ?? 16,
-    subMembers: [ayushMember, pranjalDesignMember],
+    subMembers: [ayushMember, pranjalDesignMember, ...extraDesignMembers],
   };
 
   // Finance Team
@@ -2470,24 +2519,31 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(tejasInDb || FINANCE_TEAM_DEFAULT.subMembers![0]),
     name: "Tejas",
     role: "Finance Lead",
-    accent: tejasInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const lakshyaMember: DbMember = {
     ...(lakshyaInDb || FINANCE_TEAM_DEFAULT.subMembers![1]),
     name: "Lakshya",
     role: "Finance Co-Lead",
-    accent: lakshyaInDb?.accent || "cyan",
+    accent: "cyan",
   };
+
+  const extraFinanceMembers = list.filter(
+    (m) =>
+      (m.team?.toLowerCase() === "finance team" || m.department?.toLowerCase() === "finance team") &&
+      !m.name.toLowerCase().includes("tejas") &&
+      !m.name.toLowerCase().includes("lakshya")
+  );
 
   const financeTeamCard: DbMember = {
     id: financeHeadInDb?.id || "finance-team",
     name: "Finance Team",
     role: "Finance Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: financeHeadInDb?.portrait_url || tejasMember.portrait_url || lakshyaMember.portrait_url || null,
     sort_order: financeHeadInDb?.sort_order ?? 18,
-    subMembers: [tejasMember, lakshyaMember],
+    subMembers: [tejasMember, lakshyaMember, ...extraFinanceMembers],
   };
 
   // Outreach Team
@@ -2506,8 +2562,15 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(athravInDb || OUTREACH_TEAM_DEFAULT.subMembers![0]),
     name: "Athrav",
     role: "Outreach Lead",
-    accent: athravInDb?.accent || "cyan",
+    accent: "cyan",
   };
+
+  const extraOutreachMembers = list.filter(
+    (m) =>
+      (m.team?.toLowerCase() === "outreach team" || m.department?.toLowerCase() === "outreach team") &&
+      !m.name.toLowerCase().includes("athrav") &&
+      !m.name.toLowerCase().includes("atharv")
+  );
 
   const outreachTeamCard: DbMember = {
     id: outreachHeadInDb?.id || "outreach-team",
@@ -2516,7 +2579,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     accent: "cyan",
     portrait_url: outreachHeadInDb?.portrait_url || athravMember.portrait_url || null,
     sort_order: outreachHeadInDb?.sort_order ?? 20,
-    subMembers: [athravMember],
+    subMembers: [athravMember, ...extraOutreachMembers],
   };
 
   // Cultural Team
@@ -2533,28 +2596,36 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(mousamInDb || CULTURAL_TEAM_DEFAULT.subMembers![0]),
     name: "Mousam",
     role: "Cultural Lead",
-    accent: mousamInDb?.accent || "pink",
+    accent: "cyan",
   };
 
   const malharMember: DbMember = {
     ...(malharInDb || CULTURAL_TEAM_DEFAULT.subMembers![1]),
     name: "Malhar",
     role: "Cultural Co-Lead",
-    accent: malharInDb?.accent || "yellow",
+    accent: "cyan",
   };
 
   const tanishaMember: DbMember = {
     ...(tanishaInDb || CULTURAL_TEAM_DEFAULT.subMembers![2]),
     name: "Tanisha",
     role: "Cultural Co-Lead",
-    accent: tanishaInDb?.accent || "cyan",
+    accent: "cyan",
   };
+
+  const extraCulturalMembers = list.filter(
+    (m) =>
+      m.department?.toLowerCase() === "cultural team" &&
+      !m.name.toLowerCase().includes("mousam") &&
+      !m.name.toLowerCase().includes("malhar") &&
+      !m.name.toLowerCase().includes("tanisha")
+  );
 
   const culturalTeamCard: DbMember = {
     id: culturalHeadInDb?.id || "cultural-team",
     name: "Cultural Team",
     role: "Cultural Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url:
       culturalHeadInDb?.portrait_url ||
       mousamMember.portrait_url ||
@@ -2562,7 +2633,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
       tanishaMember.portrait_url ||
       null,
     sort_order: culturalHeadInDb?.sort_order ?? 22,
-    subMembers: [mousamMember, malharMember, tanishaMember],
+    subMembers: [mousamMember, malharMember, tanishaMember, ...extraCulturalMembers],
   };
 
   // Decor Team
@@ -2577,17 +2648,23 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(samyakInDb || DECOR_TEAM_DEFAULT.subMembers![0]),
     name: "Samyak",
     role: "Decor Lead",
-    accent: samyakInDb?.accent || "yellow",
+    accent: "cyan",
   };
+
+  const extraDecorMembers = list.filter(
+    (m) =>
+      m.department?.toLowerCase() === "decor team" &&
+      !m.name.toLowerCase().includes("samyak")
+  );
 
   const decorTeamCard: DbMember = {
     id: decorHeadInDb?.id || "decor-team",
     name: "Decor Team",
     role: "Decor Team",
-    accent: "yellow",
+    accent: "cyan",
     portrait_url: decorHeadInDb?.portrait_url || samyakMember.portrait_url || null,
     sort_order: decorHeadInDb?.sort_order ?? 25,
-    subMembers: [samyakMember],
+    subMembers: [samyakMember, ...extraDecorMembers],
   };
 
   // Photography Team
@@ -2602,17 +2679,23 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(aairahInDb || PHOTOGRAPHY_TEAM_DEFAULT.subMembers![0]),
     name: "Aairah",
     role: "Photography Lead",
-    accent: aairahInDb?.accent || "pink",
+    accent: "cyan",
   };
+
+  const extraPhotoMembers = list.filter(
+    (m) =>
+      m.department?.toLowerCase() === "photography team" &&
+      !m.name.toLowerCase().includes("aairah")
+  );
 
   const photoTeamCard: DbMember = {
     id: photoHeadInDb?.id || "photography-team",
     name: "Photography Team",
     role: "Photography Team",
-    accent: "pink",
+    accent: "cyan",
     portrait_url: photoHeadInDb?.portrait_url || aairahMember.portrait_url || null,
     sort_order: photoHeadInDb?.sort_order ?? 26,
-    subMembers: [aairahMember],
+    subMembers: [aairahMember, ...extraPhotoMembers],
   };
 
   const others = list.filter(
@@ -2769,7 +2852,6 @@ export function Panel({
                     </div>
                   )}
                   <div className={`absolute inset-x-0 bottom-0 h-1/2 translate-y-full opacity-50 blur-2xl transition-transform duration-700 group-hover:translate-y-0 ${accentBg[p.accent]}`} />
-                  <span className="absolute bottom-2 right-4 font-display text-7xl font-black text-foreground/10">{String(i + 1).padStart(2, "0")}</span>
                 </div>
                 <figcaption className="mt-3 sm:mt-4 min-w-0">
                   <p className={`truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs ${accentText[p.accent]}`}>{p.role}</p>

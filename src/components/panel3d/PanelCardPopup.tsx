@@ -64,13 +64,17 @@ export default function PanelCardPopup({
   }, [cfg]);
   const cfgKey = JSON.stringify(safeCfg);
 
-  const safeMember = useMemo<PopupMember>(() => ({
-    ...activeMember,
-    name: activeMember?.name || 'GenZone Member',
-    role: activeMember?.role || '',
-    accent: activeMember?.accent || 'cyan',
-    sort_order: typeof activeMember?.sort_order === 'number' ? activeMember.sort_order : 0,
-  }), [activeMember]);
+  const safeMember = useMemo<PopupMember>(() => {
+    const m = activeMember || member || { id: 'fallback', name: 'GenZone Member', role: '', accent: 'cyan', sort_order: 0 };
+    return {
+      ...m,
+      id: m.id || 'fallback',
+      name: m.name || 'GenZone Member',
+      role: m.role || '',
+      accent: m.accent || 'cyan',
+      sort_order: typeof m.sort_order === 'number' ? m.sort_order : 0,
+    };
+  }, [activeMember, member]);
 
   useEffect(() => {
     setMounted(true);

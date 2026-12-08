@@ -98,8 +98,8 @@ export const DEFAULT_CARD_CONFIG: CardConfig = {
   cornerRadius: 0.3,
   size: 0.62,
   finish: 'glossy',
-  baseColor: '#0a0a14',
-  edgeColor: '#1a1a2e',
+  baseColor: '#2d0205',
+  edgeColor: '#4a0408',
 
   photoFrame: 'rounded',
   showBarcode: true,
@@ -122,8 +122,8 @@ export const DEFAULT_CARD_CONFIG: CardConfig = {
   tagline: 'NOT ANOTHER CLUB. THIS IS GENZONE.',
   clubName: 'GENZONE',
 
-  strapColor: '#00f0ff',
-  strapColor2: '#ff007f',
+  strapColor: '#00BFFF',
+  strapColor2: '#00D2FF',
   strapWidth: 0.75,
   strapLength: 0.52,
   strapPattern: 'text',
@@ -147,14 +147,15 @@ export const DEFAULT_CARD_CONFIG: CardConfig = {
 
 // Per-preset base color overrides
 export const PRESET_COLORS: Record<CardPreset, { base: string; edge: string; strap: string }> = {
-  neon:    { base: '#0a0a14', edge: '#1a1a2e', strap: '#00f0ff' },
-  minimal: { base: '#1c1c1c', edge: '#2d2d2d', strap: '#888888' },
-  holo:    { base: '#0d0d1a', edge: '#1a1a33', strap: '#8800ff' },
-  classic: { base: '#1a1200', edge: '#2d2000', strap: '#e4b965' },
+  neon:    { base: '#2d0205', edge: '#4a0408', strap: '#00BFFF' },
+  minimal: { base: '#2d0205', edge: '#4a0408', strap: '#00BFFF' },
+  holo:    { base: '#2d0205', edge: '#4a0408', strap: '#00BFFF' },
+  classic: { base: '#2d0205', edge: '#4a0408', strap: '#00BFFF' },
 };
 
 export const ACCENT_HEX: Record<string, string> = {
-  cyan:   '#00f0ff',
+  cyan:   '#00BFFF',
   pink:   '#ff007f',
   yellow: '#ffe600',
+  green:  '#808000',
 };

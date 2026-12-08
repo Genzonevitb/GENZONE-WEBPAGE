@@ -157,9 +157,8 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
-function accentForMember(member: MemberData): string {
-  const candidate = member?.accent_color_hex?.trim() || ACCENT_HEX[member?.accent] || '#00f0ff';
-  return /^#[0-9a-fA-F]{3,6}$/.test(candidate) ? candidate : '#00f0ff';
+function accentForMember(_member: MemberData): string {
+  return '#991b2e'; // Uniform rich burgundy/maroon accent for all ID cards
 }
 
 export function getInstagramHandle(urlOrHandle?: string | null): string {
@@ -617,6 +616,14 @@ export async function drawFront(
   drawRoundedClip(ctx, 0, 0, W, H, cardRadius);
   ctx.clip();
 
+  // Outer maroon theme card border stroke
+  ctx.save();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#4a0408';
+  drawRoundedClip(ctx, 3, 3, W - 6, H - 6, cardRadius);
+  ctx.stroke();
+  ctx.restore();
+
   if (photoImg) {
     const imgAspect = photoImg.naturalWidth / photoImg.naturalHeight;
     const cardAspect = W / H;
@@ -631,8 +638,8 @@ export async function drawFront(
     ctx.drawImage(photoImg, sx, sy, sw, sh, 0, 0, W, H);
   } else {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#0d0d20');
-    bg.addColorStop(1, '#06060f');
+    bg.addColorStop(0, '#3b0307');
+    bg.addColorStop(1, '#1a0003');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -970,9 +977,18 @@ export async function drawBack(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // ── Background (opaque, high-contrast background so it never renders black/dark)
-  ctx.fillStyle = '#0e0e1a';
+  // ── Background (opaque, rich maroon/burgundy background matching sample banner)
+  const cardRadius = W * 0.07;
+  ctx.fillStyle = '#2d0205';
   ctx.fillRect(0, 0, W, H);
+
+  // Outer maroon theme card border stroke
+  ctx.save();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#4a0408';
+  drawRoundedClip(ctx, 3, 3, W - 6, H - 6, cardRadius);
+  ctx.stroke();
+  ctx.restore();
 
   // Grid pattern
   ctx.strokeStyle = hexToRgba(accent, 0.05);
