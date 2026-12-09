@@ -1,11 +1,19 @@
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import {
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useSiteConfig } from "@/lib/config-context";
 import { useGestureShape } from "@/hooks/useGestureShape";
 import { DEFAULT_EASTER_EGG_MESSAGES, EasterEggModal } from "@/components/genzone/EasterEggModal";
 
 const DEFAULT_LINES = ["NOT ANOTHER", "CLUB. THIS IS", "GENZONE."];
-const DEFAULT_SUBTITLE = "Where creativity gets louder, ideas get bolder, and possibilities have no limits.";
+const DEFAULT_SUBTITLE =
+  "Where creativity gets louder, ideas get bolder, and possibilities have no limits.";
 const CELEBRATION_COOLDOWN_MS = 2000;
 const KEY_SEQUENCE_WINDOW_MS = 1200;
 const EGG_VISIT_STORAGE_KEY = "gz_easter_egg_visit_counts";
@@ -46,11 +54,8 @@ export function Hero({
   overlayOpen?: boolean | undefined;
 }) {
   const ref = useRef<HTMLElement>(null);
-  const gestureZoneRef = useRef<HTMLSpanElement>(null);
   const logoZoneRef = useRef<HTMLSpanElement>(null);
-  const trailPathRef = useRef<SVGPathElement>(null);
   const logoTrailPathRef = useRef<SVGPathElement>(null);
-  const trailGradientId = useId();
   const logoTrailGradientId = useId();
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -75,7 +80,11 @@ export function Hero({
   const config = useSiteConfig();
   const heroConf = (config["hero_config"] as any) ?? {};
   const siteId = (config["site_identity"] as any) ?? {};
-  const lines = [heroConf.line1 || DEFAULT_LINES[0], heroConf.line2 || DEFAULT_LINES[1], heroConf.line3 || DEFAULT_LINES[2]];
+  const lines = [
+    heroConf.line1 || DEFAULT_LINES[0],
+    heroConf.line2 || DEFAULT_LINES[1],
+    heroConf.line3 || DEFAULT_LINES[2],
+  ];
   const subtitle = heroConf.subtitle || DEFAULT_SUBTITLE;
   const logoUrl = siteId.logo_url || (config["logo_url"] as string) || null;
   const showLogo = !!logoUrl && !logoError;
@@ -172,18 +181,11 @@ export function Hero({
   }, []);
 
   useGestureShape({
-    targetRef: gestureZoneRef,
-    onMatch: triggerCelebration,
-    enabled: !overlayOpen && !celebrationOpen && !allExhausted,
-    trailPathRef,
-  });
-
-  // Also allow drawing "G" directly over the hero GenZone logo medallion (without locking mobile scroll)
-  useGestureShape({
     targetRef: logoZoneRef,
     onMatch: triggerCelebration,
     enabled: !overlayOpen && !celebrationOpen && !allExhausted,
     trailPathRef: logoTrailPathRef,
+    boundsShape: showLogo ? "circle" : "rect",
   });
 
   // Keyboard accessibility fallback: type "g" three times quickly outside inputs/dialogs
@@ -260,73 +262,25 @@ export function Hero({
 
       <span className="animate-floaty hidden sm:block absolute left-[8%] top-[22%] h-6 w-6 rotate-12 border-2 border-cyan" />
       <span className="animate-floaty hidden sm:block absolute bottom-[18%] left-[45%] h-4 w-4 rounded-full bg-yellow [animation-delay:-2s]" />
-      <span className="animate-floaty absolute right-[8%] top-[14%] font-display text-3xl sm:text-4xl md:right-[12%] md:top-[16%] text-pink [animation-delay:-4s]">✦</span>
+      <span className="animate-floaty absolute right-[8%] top-[14%] font-display text-3xl sm:text-4xl md:right-[12%] md:top-[16%] text-pink [animation-delay:-4s]">
+        ✦
+      </span>
 
       <div className="relative z-10 grid w-full items-center gap-6 sm:gap-8 md:grid-cols-[1.2fr_1fr] md:gap-10">
         <motion.div style={{ y: yText, opacity: opacityText }} className="min-w-0">
           <h1 className="font-display text-[clamp(2.2rem,9.5vw,8.5rem)] font-black leading-[0.9] tracking-tight break-words">
-            {lines.map((l, i) =>
-              i === 2 ? (
-                <span key={i} className="relative block">
-                  <span className="block overflow-hidden">
-                    <motion.span
-                      className="block text-neon"
-                      initial={reduce ? false : { y: "105%" }}
-                      animate={ready ? { y: 0 } : {}}
-                      transition={{ duration: 1, delay: 0.1 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
-                    >
-                      {l}
-                    </motion.span>
-                  </span>
-                  {!overlayOpen && !allExhausted && (
-                    <span
-                      ref={gestureZoneRef}
-                      data-easter-egg-zone="true"
-                      role="presentation"
-                      className="block absolute -left-4 -top-12 z-10 h-[200px] w-[220px] sm:-left-10 sm:-top-20 sm:h-[320px] sm:w-[320px]"
-                      style={{
-                        touchAction: "none",
-                        userSelect: "none",
-                        WebkitUserSelect: "none",
-                        WebkitTouchCallout: "none",
-                      }}
-                    >
-                      <svg
-                        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                        aria-hidden="true"
-                      >
-                        <defs>
-                          <linearGradient id={trailGradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stopColor="#FF168A" stopOpacity="0.8" />
-                            <stop offset="100%" stopColor="#00D9FF" stopOpacity="0.8" />
-                          </linearGradient>
-                        </defs>
-                        <path
-                          ref={trailPathRef}
-                          fill="none"
-                          stroke={`url(#${trailGradientId})`}
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          style={{ opacity: 0 }}
-                        />
-                      </svg>
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span key={i} className="block overflow-hidden">
-                  <motion.span
-                    className={`block ${i === 1 ? "text-outline" : ""}`}
-                    initial={reduce ? false : { y: "105%" }}
-                    animate={ready ? { y: 0 } : {}}
-                    transition={{ duration: 1, delay: 0.1 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    {l}
-                  </motion.span>
-                </span>
-              ),
-            )}
+            {lines.map((l, i) => (
+              <span key={i} className="block overflow-hidden">
+                <motion.span
+                  className={`block ${i === 1 ? "text-outline" : i === 2 ? "text-neon" : ""}`}
+                  initial={reduce ? false : { y: "105%" }}
+                  animate={ready ? { y: 0 } : {}}
+                  transition={{ duration: 1, delay: 0.1 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {l}
+                </motion.span>
+              </span>
+            ))}
           </h1>
           <motion.p
             className="mt-5 max-w-md text-base text-muted-foreground sm:mt-8 sm:text-lg md:text-xl"
@@ -366,7 +320,11 @@ export function Hero({
               ref={logoZoneRef}
               data-easter-egg-logo-zone="true"
               role="presentation"
-              className="absolute inset-[10%] z-10 block sm:inset-0"
+              className={
+                showLogo
+                  ? "absolute inset-[10%] z-10 block rounded-full"
+                  : "absolute inset-0 z-10 block rounded-2xl"
+              }
               style={{
                 touchAction: "none",
                 userSelect: "none",
@@ -399,14 +357,29 @@ export function Hero({
         </motion.div>
       </div>
 
-      <motion.a style={{ opacity: opacityScroll }} href="#about" className="relative z-20 mx-auto mt-2 flex flex-col items-center gap-2 md:absolute md:bottom-8 md:left-1/2 md:mt-0 md:-translate-x-1/2 md:gap-3" aria-label="Scroll to explore">
-        <span className="font-mono text-[10px] uppercase tracking-[0.4em] text-muted-foreground">Scroll to explore</span>
+      <motion.a
+        style={{ opacity: opacityScroll }}
+        href="#about"
+        className="relative z-20 mx-auto mt-2 flex flex-col items-center gap-2 md:absolute md:bottom-8 md:left-1/2 md:mt-0 md:-translate-x-1/2 md:gap-3"
+        aria-label="Scroll to explore"
+      >
+        <span className="font-mono text-[10px] uppercase tracking-[0.4em] text-muted-foreground">
+          Scroll to explore
+        </span>
         <span className="flex h-10 w-6 justify-center rounded-full border-2 border-foreground/60 pt-1.5 md:h-12 md:w-7 md:pt-2">
-          <motion.span className="h-2 w-1 rounded-full bg-pink" animate={{ y: [0, 14, 0] }} transition={{ repeat: Infinity, duration: 1.6 }} />
+          <motion.span
+            className="h-2 w-1 rounded-full bg-pink"
+            animate={{ y: [0, 14, 0] }}
+            transition={{ repeat: Infinity, duration: 1.6 }}
+          />
         </span>
       </motion.a>
 
-      <EasterEggModal open={celebrationOpen} message={activeMessage} onClose={handleCloseCelebration} />
+      <EasterEggModal
+        open={celebrationOpen}
+        message={activeMessage}
+        onClose={handleCloseCelebration}
+      />
     </section>
   );
 }

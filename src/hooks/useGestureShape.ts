@@ -321,6 +321,7 @@ export interface UseGestureShapeOptions {
   minSegment?: number | undefined;
   maxDurationMs?: number | undefined;
   trailPathRef?: RefObject<SVGPathElement | null> | undefined;
+  boundsShape?: "rect" | "circle" | undefined;
 }
 
 /**
@@ -337,6 +338,7 @@ export function useGestureShape({
   minSegment = DEFAULT_MIN_SEGMENT,
   maxDurationMs = DEFAULT_MAX_DURATION_MS,
   trailPathRef,
+  boundsShape = "rect",
 }: UseGestureShapeOptions): void {
   const onMatchRef = useRef(onMatch);
   onMatchRef.current = onMatch;
@@ -443,6 +445,27 @@ export function useGestureShape({
       const targetEl = e.target as HTMLElement | null;
       if (targetEl?.closest("a, button, input, textarea, select, [role='button']")) {
         return;
+      }
+
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          if (
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom
+          ) {
+            return;
+          }
+          if (boundsShape === "circle") {
+            const rx = rect.width / 2;
+            const ry = rect.height / 2;
+            const nx = (e.clientX - (rect.left + rx)) / rx;
+            const ny = (e.clientY - (rect.top + ry)) / ry;
+            if (nx * nx + ny * ny > 1) return;
+          }
+        }
       }
 
       if (e.pointerType === "mouse" && e.cancelable) {
@@ -610,5 +633,5 @@ export function useGestureShape({
       el.removeEventListener("touchmove", handleTouchMove);
       resetStroke(true);
     };
-  }, [targetRef, enabled, minDistance, minSegment, maxDurationMs]);
+  }, [targetRef, enabled, minDistance, minSegment, maxDurationMs, boundsShape]);
 }

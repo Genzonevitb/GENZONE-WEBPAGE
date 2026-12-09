@@ -538,4 +538,72 @@ describe("EasterEggModal and 1st/2nd/3rd progression", () => {
     expect(container.ownerDocument.querySelector("canvas")).toBeNull();
     window.matchMedia = origMatchMedia;
   });
+
+  it("only allows drawing capital G inside the Hero GenZone circular logo, not on the heading text or outside corners", () => {
+    const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    mockSiteConfig = { logo_url: "https://example.com/genzone-logo.png" };
+
+    const { container } = render(<Hero ready />);
+
+    // Heading gesture zone overlay must not exist on "GENZONE."
+    expect(container.querySelector("[data-easter-egg-zone]")).toBeNull();
+
+    const headingEl = screen.getByText("GENZONE.");
+    act(() => {
+      dispatchPointer(headingEl, "pointerdown", 150, 30);
+      dispatchPointer(headingEl, "pointermove", 50, 30);
+      dispatchPointer(headingEl, "pointermove", 50, 150);
+      dispatchPointer(headingEl, "pointermove", 150, 150);
+      dispatchPointer(headingEl, "pointermove", 150, 95);
+      dispatchPointer(headingEl, "pointermove", 100, 95);
+      dispatchPointer(headingEl, "pointerup", 100, 95);
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    const logoZone = container.querySelector(
+      "[data-easter-egg-logo-zone='true']",
+    ) as HTMLElement | null;
+    expect(logoZone).not.toBeNull();
+    expect(logoZone!.className).toContain("rounded-full");
+
+    // Mock circular bounding box (0,0 -> 200x200, center (100,100), radius 100)
+    vi.spyOn(logoZone!, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 200,
+      width: 200,
+      height: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    // Stroke starting in top-right corner outside circle (195, 5 => normalized radius > 1) must be ignored
+    act(() => {
+      dispatchPointer(logoZone!, "pointerdown", 195, 5);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 40, 20);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 40, 160);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 150, 160);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 150, 100);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 95, 100);
+      dispatchPointer(window as unknown as HTMLElement, "pointerup", 95, 100);
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Stroke starting inside circular GenZone logo triggers celebration
+    act(() => {
+      dispatchPointer(logoZone!, "pointerdown", 145, 45, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 60, 45, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 60, 155, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 145, 155, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 145, 105, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 100, 105, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointerup", 100, 105, 2);
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("You found it. Welcome to the zone.")).toBeInTheDocument();
+
+    getContextSpy.mockRestore();
+  });
 });
