@@ -1,0 +1,63 @@
+.about-cube-stage {
+  perspective: 1100px;
+}
+
+@media (min-width: 640px) {
+  .about-cube-stage {
+    perspective: 1400px;
+  }
+}
+
+.about-cube-prism {
+  --cube-w: min(62vw, 250px);
+  --cube-h: clamp(265px, 72vw, 315px);
+  width: var(--cube-w);
+  height: var(--cube-h);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+@media (min-width: 640px) {
+  .about-cube-prism {
+    --cube-w: clamp(280px, 46vmin, 420px);
+    --cube-h: clamp(290px, 46vmin, 390px);
+  }
+}
+
+.about-cube-face {
+  backface-visibility: visible;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  will-change: opacity;
+  transform: rotateY(var(--face-ry, 0deg)) translateZ(calc(var(--cube-w) / 2));
+}
+
+.about-cube-face-inner {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(1px);
+  will-change: opacity;
+}
+
+@media (max-width: 640px) {
+  .about-cube-face {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .about-cube-face,
+  .about-cube-glass-card {
+    background-color: rgba(12, 12, 16, 0.92) !important;
+  }
+}
+
+.about-cube-sheen {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 38%,
+    transparent 65%
+  );
+}

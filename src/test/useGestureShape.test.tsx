@@ -539,7 +539,7 @@ describe("EasterEggModal and 1st/2nd/3rd progression", () => {
     window.matchMedia = origMatchMedia;
   });
 
-  it("only allows drawing capital G inside the Hero GenZone circular logo, not on the heading text or outside corners", () => {
+  it("only allows drawing capital G inside the G symbol of the Hero GenZone logo, ignoring heading text and other parts of the logo", () => {
     const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     mockSiteConfig = { logo_url: "https://example.com/genzone-logo.png" };
 
@@ -560,46 +560,47 @@ describe("EasterEggModal and 1st/2nd/3rd progression", () => {
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    const logoZone = container.querySelector(
-      "[data-easter-egg-logo-zone='true']",
+    const gSymbolZone = container.querySelector(
+      "[data-easter-egg-logo-zone='true'][data-easter-egg-symbol='G']",
     ) as HTMLElement | null;
-    expect(logoZone).not.toBeNull();
-    expect(logoZone!.className).toContain("rounded-full");
+    expect(gSymbolZone).not.toBeNull();
+    expect(gSymbolZone!.className).toContain("left-[11%]");
+    expect(gSymbolZone!.className).toContain("w-[35%]");
 
-    // Mock circular bounding box (0,0 -> 200x200, center (100,100), radius 100)
-    vi.spyOn(logoZone!, "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 200,
-      bottom: 200,
-      width: 200,
-      height: 200,
-      x: 0,
-      y: 0,
+    // Mock G-symbol bounding box (left=55, top=65, right=240, bottom=270; other letters E/N/ZONE sit outside)
+    vi.spyOn(gSymbolZone!, "getBoundingClientRect").mockReturnValue({
+      left: 55,
+      top: 65,
+      right: 240,
+      bottom: 270,
+      width: 185,
+      height: 205,
+      x: 55,
+      y: 65,
       toJSON: () => ({}),
     });
 
-    // Stroke starting in top-right corner outside circle (195, 5 => normalized radius > 1) must be ignored
+    // Stroke starting outside the G symbol (e.g. over EN at x=340 or ZONE at y=350) must be ignored
     act(() => {
-      dispatchPointer(logoZone!, "pointerdown", 195, 5);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 40, 20);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 40, 160);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 150, 160);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 150, 100);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 95, 100);
-      dispatchPointer(window as unknown as HTMLElement, "pointerup", 95, 100);
+      dispatchPointer(gSymbolZone!, "pointerdown", 380, 120);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 280, 120);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 280, 260);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 380, 260);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 380, 195);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 325, 195);
+      dispatchPointer(window as unknown as HTMLElement, "pointerup", 325, 195);
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    // Stroke starting inside circular GenZone logo triggers celebration
+    // Stroke starting strictly inside the G symbol triggers celebration
     act(() => {
-      dispatchPointer(logoZone!, "pointerdown", 145, 45, 2);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 60, 45, 2);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 60, 155, 2);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 145, 155, 2);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 145, 105, 2);
-      dispatchPointer(window as unknown as HTMLElement, "pointermove", 100, 105, 2);
-      dispatchPointer(window as unknown as HTMLElement, "pointerup", 100, 105, 2);
+      dispatchPointer(gSymbolZone!, "pointerdown", 205, 95, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 90, 95, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 90, 235, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 205, 235, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 205, 170, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointermove", 145, 170, 2);
+      dispatchPointer(window as unknown as HTMLElement, "pointerup", 145, 170, 2);
     });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("You found it. Welcome to the zone.")).toBeInTheDocument();

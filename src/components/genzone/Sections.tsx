@@ -1,11 +1,22 @@
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useScroll, useTransform } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+} from "motion/react";
 import { useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense } from "react";
 import { DEFAULT_CARD_CONFIG } from "@/components/panel3d/cardDefaults";
 import type { CardConfig } from "@/components/panel3d/cardDefaults";
-import { GalleryShowcase, type GalleryAlbum, type GalleryPhoto } from "@/components/gallery/GalleryShowcase";
+import {
+  GalleryShowcase,
+  type GalleryAlbum,
+  type GalleryPhoto,
+} from "@/components/gallery/GalleryShowcase";
 import GridMotion from "@/components/gallery/GridMotion";
 import { supabase } from "@/lib/supabase";
 import { accentBg, accentBorder, accentText, Reveal, SectionTag, SplitHeading } from "./shared";
+import { AboutCubeSection } from "./AboutCubeSection";
 import { useSiteConfig } from "@/lib/config-context";
 import { Map, MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/mapcn-marker-tooltip";
 import {
@@ -158,14 +169,6 @@ interface DbMember {
   } | null;
 }
 
-interface DbStat {
-  id: string;
-  value: string;
-  label: string;
-  accent: string;
-  sort_order: number;
-}
-
 // ─── Shared settings hook ───────────────────────────────────
 function useSettings(keys: string[]) {
   const config = useSiteConfig();
@@ -206,7 +209,10 @@ function Marquee({ words }: { words: string[] }) {
     <div className="overflow-hidden border-y bg-charcoal py-5" aria-hidden>
       <div className="animate-marquee flex w-max gap-10 font-display text-3xl font-black uppercase md:text-5xl">
         {row.map((w, i) => (
-          <span key={i} className={i % 2 ? "text-outline" : accentText[ACCENT_CYCLE[i % 3] ?? "cyan"]}>
+          <span
+            key={i}
+            className={i % 2 ? "text-outline" : accentText[ACCENT_CYCLE[i % 3] ?? "cyan"]}
+          >
             {w} ✦
           </span>
         ))}
@@ -216,52 +222,8 @@ function Marquee({ words }: { words: string[] }) {
 }
 
 // ─── About ───────────────────────────────────────────────────
-interface AboutElement {
-  id: string;
-  type: string;
-  x: number;
-  y: number;
-  w: number;
-  text?: string;
-  textStyle?: any;
-  opacity?: number;
-  rotation?: number;
-  fontSize?: number;
-  color?: string;
-  show?: boolean;
-}
-
-interface AboutLayoutData {
-  desktop_config?: {
-    elements?: AboutElement[];
-  };
-  mobile_config?: {
-    elements?: AboutElement[];
-  };
-  section_height_desktop?: number;
-  section_height_mobile?: number;
-}
-
 export function About() {
-  const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const x = useTransform(scrollYProgress, [0, 1], ["10%", "-30%"]);
-
   const [marqueeWords, setMarqueeWords] = useState<string[]>(DEFAULT_MARQUEE);
-  const [stats, setStats] = useState<DbStat[]>([]);
-  const [aboutLayout, setAboutLayout] = useState<AboutLayoutData | null>(null);
-  const [isDesktop, setIsDesktop] = useState(true);
-
-  const settings = useSettings([
-    "about_label", "about_heading", "about_paragraph", "about_story", "about_watermark",
-  ]);
-
-  useEffect(() => {
-    const handleResize = () => setIsDesktop(window.innerWidth >= 1024);
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   useEffect(() => {
     supabase
@@ -271,220 +233,12 @@ export function About() {
       .then(({ data }) => {
         if (data && data.length > 0) setMarqueeWords(data.map((r) => r.word));
       });
-
-    supabase
-      .from("about_stats")
-      .select("id, value, label, accent, sort_order")
-      .order("sort_order", { ascending: true })
-      .then(({ data }) => {
-        if (data && data.length > 0) setStats(data as DbStat[]);
-      });
-
-    // Fetch custom layout configuration
-    supabase
-      .from("about_layout")
-      .select("*")
-      .eq("id", "main")
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!error && data) {
-          setAboutLayout(data as AboutLayoutData);
-        }
-      })
-      .catch(() => {});
   }, []);
-
-  const label = settings["about_label"] || "About GenZone";
-  const heading = settings["about_heading"] || "A playground for people who make things.";
-  const paragraph = settings["about_paragraph"] || "GenZone is the college's creative and technical club — a crew of designers, coders, filmmakers, artists and curious minds who'd rather build than sit still.";
-  const story = settings["about_story"] || "[Placeholder: your club's story, mission and founding year go here.]";
-  const watermark = settings["about_watermark"] || "LOUDER BOLDER";
-
-  const dedupedStats: DbStat[] = [];
-  const seenLabels = new Set<string>();
-  for (const s of stats) {
-    const key = s.label.trim().toLowerCase();
-    if (!seenLabels.has(key)) {
-      seenLabels.add(key);
-      dedupedStats.push(s);
-    }
-  }
-
-  const displayStats: Array<[string, string, string, string]> = dedupedStats.length > 0
-    ? dedupedStats.map((s) => [s.id, s.value, s.label, `text-${s.accent}`])
-    : [["default-members", "00+", "Members", "text-cyan"], ["default-events", "00+", "Events", "text-pink"], ["default-domains", "00", "Domains", "text-yellow"]];
-
-  // Check if custom elements layout is active
-  const hasDesktopLayout =
-    aboutLayout?.desktop_config?.elements &&
-    aboutLayout.desktop_config.elements.length > 0;
-  const hasMobileLayout =
-    aboutLayout?.mobile_config?.elements &&
-    aboutLayout.mobile_config.elements.length > 0;
-
-  // Render individual layout element
-  function renderLayoutElement(el: AboutElement) {
-    if (el.show === false) return null;
-
-    if (el.type === "ghost_text") {
-      return (
-        <motion.p
-          key={el.id}
-          style={{
-            x,
-            fontSize: el.fontSize ? `${el.fontSize}px` : undefined,
-            opacity: el.opacity ?? 0.05,
-            transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
-          }}
-          className="pointer-events-none whitespace-nowrap font-display text-[22vw] font-black leading-none text-foreground/5"
-          aria-hidden
-        >
-          {el.text || watermark}
-        </motion.p>
-      );
-    }
-
-    if (el.type === "badge") {
-      return (
-        <div
-          key={el.id}
-          style={{
-            position: "absolute",
-            left: `${el.x}%`,
-            top: `${el.y}%`,
-            width: `${el.w}%`,
-          }}
-        >
-          <SectionTag n="01" label={el.text || label} />
-        </div>
-      );
-    }
-
-    if (el.type === "heading") {
-      return (
-        <div
-          key={el.id}
-          style={{
-            position: "absolute",
-            left: `${el.x}%`,
-            top: `${el.y}%`,
-            width: `${el.w}%`,
-          }}
-        >
-          <SplitHeading
-            text={el.text || heading}
-            className="font-display font-black uppercase leading-[0.95]"
-            style={{
-              fontSize: el.fontSize ? `${el.fontSize}px` : undefined,
-              color: el.color,
-            }}
-          />
-        </div>
-      );
-    }
-
-    if (el.type === "paragraph") {
-      return (
-        <div
-          key={el.id}
-          style={{
-            position: "absolute",
-            left: `${el.x}%`,
-            top: `${el.y}%`,
-            width: `${el.w}%`,
-          }}
-        >
-          <Reveal>
-            <p
-              className="leading-relaxed whitespace-pre-wrap"
-              style={{
-                fontSize: el.fontSize ? `${el.fontSize}px` : undefined,
-                color: el.color || undefined,
-                opacity: el.opacity ?? 1,
-              }}
-            >
-              {el.text || paragraph}
-            </p>
-          </Reveal>
-        </div>
-      );
-    }
-
-    if (el.type === "stats") {
-      return (
-        <div
-          key={el.id}
-          style={{
-            position: "absolute",
-            left: `${el.x}%`,
-            top: `${el.y}%`,
-            width: `${el.w}%`,
-          }}
-        >
-          <Reveal delay={0.2} className="grid grid-cols-3 gap-3 border-t pt-4 sm:gap-4">
-            {displayStats.map(([id, n, l, c]) => (
-              <div key={id} className="min-w-0">
-                <div className={`font-display text-2xl font-black sm:text-3xl md:text-4xl ${c}`}>{n}</div>
-                <div className="truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs">{l}</div>
-              </div>
-            ))}
-          </Reveal>
-        </div>
-      );
-    }
-
-    return null;
-  }
 
   return (
     <>
       <Marquee words={marqueeWords} />
-      {hasDesktopLayout && isDesktop ? (
-        <section
-          id="about"
-          ref={ref}
-          className="relative overflow-hidden px-5 py-28 md:px-16 md:py-40"
-          style={{ minHeight: `${aboutLayout?.section_height_desktop || 800}px` }}
-        >
-          {aboutLayout!.desktop_config!.elements!.map((el) => renderLayoutElement(el))}
-        </section>
-      ) : hasMobileLayout && !isDesktop ? (
-        <section
-          id="about"
-          ref={ref}
-          className="relative overflow-hidden px-5 py-20"
-          style={{ minHeight: `${aboutLayout?.section_height_mobile || 1000}px` }}
-        >
-          {aboutLayout!.mobile_config!.elements!.map((el) => renderLayoutElement(el))}
-        </section>
-      ) : (
-        /* Full fallback to existing layout */
-        <section id="about" ref={ref} className="relative overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40">
-          <SectionTag n="01" label={label} />
-          <motion.p style={{ x }} className="pointer-events-none whitespace-nowrap font-display text-[15vw] font-black leading-none text-foreground/5 md:text-[22vw]" aria-hidden>
-            {watermark}
-          </motion.p>
-          <div className="-mt-1 grid gap-8 sm:-mt-3 sm:gap-10 md:-mt-[10vw] md:grid-cols-2 md:gap-12">
-            <SplitHeading text={heading} className="font-display text-3xl sm:text-4xl font-black uppercase leading-[0.95] md:text-7xl break-words" />
-            <div className="min-w-0 space-y-5 self-end text-base text-muted-foreground sm:space-y-6 sm:text-lg md:text-xl">
-              <Reveal>
-                <p>{paragraph}</p>
-              </Reveal>
-              <Reveal delay={0.1}>
-                <p className="text-foreground">{story}</p>
-              </Reveal>
-              <Reveal delay={0.2} className="grid grid-cols-3 gap-3 pt-4 sm:gap-4 sm:pt-6">
-                {displayStats.map(([id, n, l, c]) => (
-                  <div key={id} className="min-w-0 border-t pt-3 sm:pt-4">
-                    <div className={`font-display text-2xl font-black sm:text-3xl md:text-4xl ${c}`}>{n}</div>
-                    <div className="truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs">{l}</div>
-                  </div>
-                ))}
-              </Reveal>
-            </div>
-          </div>
-        </section>
-      )}
+      <AboutCubeSection />
     </>
   );
 }
@@ -619,7 +373,6 @@ function RegistrationPanel({
 
           {/* Content */}
           <div className="relative z-10 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-
             {/* Left: Utility buttons */}
             <div className="flex items-center gap-2 w-full sm:w-auto">
               {icsHref && (
@@ -704,7 +457,11 @@ function RegistrationPanel({
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
-                    whileHover={reduceMotion ? {} : { scale: 1.02, boxShadow: "0 0 28px rgba(0,217,255,0.45)" }}
+                    whileHover={
+                      reduceMotion
+                        ? {}
+                        : { scale: 1.02, boxShadow: "0 0 28px rgba(0,217,255,0.45)" }
+                    }
                     whileTap={reduceMotion ? {} : { scale: 0.97 }}
                     transition={{ type: "spring", stiffness: 400, damping: 25 }}
                     className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl
@@ -734,7 +491,6 @@ function RegistrationPanel({
                 )}
               </AnimatePresence>
             </div>
-
           </div>
         </div>
       </motion.div>
@@ -804,14 +560,10 @@ function EventBannerSplitReveal({
                         ease: "easeOut",
                       },
                     }}
-                    {...(!isLeft
-                      ? { onAnimationComplete: () => setRevealComplete(true) }
-                      : {})}
+                    {...(!isLeft ? { onAnimationComplete: () => setRevealComplete(true) } : {})}
                     className="pointer-events-none absolute inset-0 will-change-transform"
                     style={{
-                      clipPath: isLeft
-                        ? "inset(0 49.9% 0 0)"
-                        : "inset(0 0 0 49.9%)",
+                      clipPath: isLeft ? "inset(0 49.9% 0 0)" : "inset(0 0 0 49.9%)",
                     }}
                   >
                     <img
@@ -941,8 +693,7 @@ function EventDetailsPopup({
     if (!event.event_date) return null;
     try {
       const d = new Date(event.event_date);
-      const formatIcs = (date: Date) =>
-        date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+      const formatIcs = (date: Date) => date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
       const start = formatIcs(d);
       const end = formatIcs(new Date(d.getTime() + 2 * 60 * 60 * 1000));
       const icsLines = [
@@ -1241,9 +992,7 @@ function EventDetailsPopup({
                       {item.title}
                     </h4>
                     {item.text && (
-                      <p className="font-mono text-xs text-muted-foreground mt-0.5">
-                        {item.text}
-                      </p>
+                      <p className="font-mono text-xs text-muted-foreground mt-0.5">{item.text}</p>
                     )}
                   </div>
                 ))}
@@ -1280,9 +1029,7 @@ function EventDetailsPopup({
                       <p className="font-display text-sm font-bold text-white uppercase truncate">
                         {spk.name}
                       </p>
-                      <p className="font-mono text-xs text-muted-foreground truncate">
-                        {spk.role}
-                      </p>
+                      <p className="font-mono text-xs text-muted-foreground truncate">{spk.role}</p>
                     </div>
                   </div>
                 ))}
@@ -1392,7 +1139,6 @@ function EventDetailsPopup({
               </div>
             </div>
           )}
-
         </motion.div>
 
         {/* Footer Actions — Glassmorphism Registration Panel */}
@@ -1406,7 +1152,6 @@ function EventDetailsPopup({
           onShare={handleShare}
           reduceMotion={!!reduceMotion}
         />
-
       </motion.div>
     </motion.div>
   );
@@ -1449,19 +1194,32 @@ export function Events() {
     setDetailIndex(index);
   }
 
-  if (events.length === 0) return (
-    <section id="events" className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40">
-      <SectionTag n="02" label={label} />
-      <SplitHeading text={heading} className="mb-10 font-display text-3xl sm:text-5xl font-black uppercase md:mb-16 md:text-8xl break-words" />
-      <p className="text-muted-foreground font-mono text-sm">No events yet — check back soon.</p>
-    </section>
-  );
+  if (events.length === 0)
+    return (
+      <section
+        id="events"
+        className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40"
+      >
+        <SectionTag n="02" label={label} />
+        <SplitHeading
+          text={heading}
+          className="mb-10 font-display text-3xl sm:text-5xl font-black uppercase md:mb-16 md:text-8xl break-words"
+        />
+        <p className="text-muted-foreground font-mono text-sm">No events yet — check back soon.</p>
+      </section>
+    );
 
   return (
     <>
-      <section id="events" className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40">
+      <section
+        id="events"
+        className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40"
+      >
         <SectionTag n="02" label={label} />
-        <SplitHeading text={heading} className="mb-10 font-display text-3xl sm:text-5xl font-black uppercase md:mb-16 md:text-8xl break-words" />
+        <SplitHeading
+          text={heading}
+          className="mb-10 font-display text-3xl sm:text-5xl font-black uppercase md:mb-16 md:text-8xl break-words"
+        />
         <div className="grid gap-10 md:grid-cols-[1fr_0.8fr] md:pr-20">
           <ul>
             {events.map((e, i) => (
@@ -1477,10 +1235,14 @@ export function Events() {
                     className="group flex w-full items-baseline gap-4 border-t py-6 text-left md:gap-8 md:py-8 cursor-pointer focus:outline-none"
                   >
                     <span className="font-mono text-xs text-muted-foreground">0{i + 1}</span>
-                    <span className={`flex-1 font-display text-2xl font-black uppercase transition-all duration-500 md:text-5xl ${hover === i ? `${accentText[e.accent]} md:translate-x-4` : ""}`}>
+                    <span
+                      className={`flex-1 font-display text-2xl font-black uppercase transition-all duration-500 md:text-5xl ${hover === i ? `${accentText[e.accent]} md:translate-x-4` : ""}`}
+                    >
                       {e.title}
                     </span>
-                    <span className="hidden font-mono text-xs uppercase tracking-widest text-muted-foreground sm:block">{e.category}</span>
+                    <span className="hidden font-mono text-xs uppercase tracking-widest text-muted-foreground sm:block">
+                      {e.category}
+                    </span>
                   </button>
                 </Reveal>
               </li>
@@ -1510,7 +1272,9 @@ export function Events() {
                   ) : (
                     <>
                       <div className="placeholder-tile absolute inset-0" />
-                      <div className={`absolute -right-10 -top-10 h-48 w-48 rounded-full blur-3xl opacity-60 ${accentBg[current.accent]}`} />
+                      <div
+                        className={`absolute -right-10 -top-10 h-48 w-48 rounded-full blur-3xl opacity-60 ${accentBg[current.accent]}`}
+                      />
                     </>
                   )}
 
@@ -1521,11 +1285,17 @@ export function Events() {
                       <span>{formatDate(current.event_date)}</span>
                     </div>
                     <div>
-                      <h3 className="font-display text-4xl font-black uppercase leading-none md:text-5xl">{current.title}</h3>
-                      <p className="mt-2 text-white/70 text-sm line-clamp-2">{current.description ?? "More details coming soon."}</p>
+                      <h3 className="font-display text-4xl font-black uppercase leading-none md:text-5xl">
+                        {current.title}
+                      </h3>
+                      <p className="mt-2 text-white/70 text-sm line-clamp-2">
+                        {current.description ?? "More details coming soon."}
+                      </p>
 
                       <div className="mt-4 flex items-center justify-between">
-                        <span className={`font-mono text-xs uppercase tracking-widest ${accentText[current.accent]} flex items-center gap-1 group-hover:translate-x-1 transition-transform`}>
+                        <span
+                          className={`font-mono text-xs uppercase tracking-widest ${accentText[current.accent]} flex items-center gap-1 group-hover:translate-x-1 transition-transform`}
+                        >
                           View Details →
                         </span>
                         {current.featured && (
@@ -1589,18 +1359,21 @@ export function Gallery() {
 
   const label = settings["gallery_label"] || "GenZone Memories";
   const rawHeading = settings["gallery_heading"];
-  const heading = rawHeading && rawHeading !== "Proof it happened." ? rawHeading : "Wall of Memories";
+  const heading =
+    rawHeading && rawHeading !== "Proof it happened." ? rawHeading : "Wall of Memories";
 
   const backgroundItems = useMemo(
     () =>
-      photos
-        .map((p) => p.thumb_url || p.image_url)
-        .filter((src): src is string => Boolean(src)),
+      photos.map((p) => p.thumb_url || p.image_url).filter((src): src is string => Boolean(src)),
     [photos],
   );
 
   const mappedAlbums = useMemo<GalleryAlbum[]>(() => {
-    const mapPhoto = (p: DbGallery, fallbackTitle: string, fallbackSubtitle?: string | null): GalleryPhoto => {
+    const mapPhoto = (
+      p: DbGallery,
+      fallbackTitle: string,
+      fallbackSubtitle?: string | null,
+    ): GalleryPhoto => {
       const sub = p.category || fallbackSubtitle || undefined;
       return {
         id: p.id,
@@ -1614,8 +1387,9 @@ export function Gallery() {
     const fromAlbums = albums
       .map((alb) => {
         const albumRows = photos.filter((p) => p.album_id === alb.id);
-        const explicitCover = (alb as DbAlbum & { cover_image?: string | null; cover_url?: string | null }).cover_image
-          ?? (alb as DbAlbum & { cover_url?: string | null }).cover_url;
+        const explicitCover =
+          (alb as DbAlbum & { cover_image?: string | null; cover_url?: string | null })
+            .cover_image ?? (alb as DbAlbum & { cover_url?: string | null }).cover_url;
         const firstRow = albumRows[0];
         const coverImage = explicitCover || firstRow?.thumb_url || firstRow?.image_url || "";
         if (!coverImage && albumRows.length === 0) return null;
@@ -1647,9 +1421,15 @@ export function Gallery() {
   }, [albums, photos]);
 
   return (
-    <section id="gallery" className="relative bg-charcoal overflow-hidden px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40">
+    <section
+      id="gallery"
+      className="relative bg-charcoal overflow-hidden px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40"
+    >
       {backgroundItems.length > 0 && (
-        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          aria-hidden="true"
+        >
           <GridMotion
             items={backgroundItems}
             rows={4}
@@ -1673,7 +1453,10 @@ export function Gallery() {
       <div className="relative z-10">
         <SectionTag n="03" label={label} />
         <div className="mb-8 flex flex-col justify-between gap-6 md:mb-12 md:flex-row md:items-end md:gap-8">
-          <SplitHeading text={heading} className="font-display text-3xl sm:text-5xl font-black uppercase md:text-8xl break-words drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]" />
+          <SplitHeading
+            text={heading}
+            className="font-display text-3xl sm:text-5xl font-black uppercase md:text-8xl break-words drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+          />
         </div>
 
         {mappedAlbums.length === 0 ? (
@@ -1851,8 +1634,8 @@ function PanelMemberPopup({
                 (member.accent === "pink"
                   ? "#ff007f"
                   : member.accent === "yellow"
-                  ? "#facc15"
-                  : "#00ffff"),
+                    ? "#facc15"
+                    : "#00ffff"),
             }}
           />
         </div>
@@ -2304,13 +2087,15 @@ const PHOTOGRAPHY_TEAM_DEFAULT: DbMember = {
 function processPanelMembers(list: DbMember[]): DbMember[] {
   // Ensure any member with a faculty role or department gets dark olive green strap and green card theme
   list.forEach((m) => {
-    if (m.role?.toLowerCase().includes("faculty") || m.department?.toLowerCase().includes("faculty")) {
+    if (
+      m.role?.toLowerCase().includes("faculty") ||
+      m.department?.toLowerCase().includes("faculty")
+    ) {
       m.accent = "green";
       m.card_overrides = { ...(m.card_overrides || {}), strapColor: "#1D1D00" };
     } else {
       m.accent = "cyan";
     }
-
   });
 
   let anurag = list.find((m) => m.name.toLowerCase().includes("anurag tiwari"));
@@ -2342,12 +2127,12 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const pranjalInDb = list.find(
     (m) =>
       m.name.toLowerCase().includes("pranjal") &&
-      (m.role.toLowerCase().includes("tech") || m.name.toLowerCase().includes("tiwari") || m.name.toLowerCase().includes("singh"))
+      (m.role.toLowerCase().includes("tech") ||
+        m.name.toLowerCase().includes("tiwari") ||
+        m.name.toLowerCase().includes("singh")),
   );
   const techHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("technical") ||
-      m.name.toLowerCase().includes("technical")
+    (m) => m.role.toLowerCase().includes("technical") || m.name.toLowerCase().includes("technical"),
   );
 
   const krrishMember: DbMember = {
@@ -2366,9 +2151,10 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   const extraTechMembers = list.filter(
     (m) =>
-      (m.team?.toLowerCase() === "technical team" || m.department?.toLowerCase() === "technical team") &&
+      (m.team?.toLowerCase() === "technical team" ||
+        m.department?.toLowerCase() === "technical team") &&
       !m.name.toLowerCase().includes("krrish") &&
-      !m.name.toLowerCase().includes("pranjal")
+      !m.name.toLowerCase().includes("pranjal"),
   );
 
   const techTeamCard: DbMember = {
@@ -2376,7 +2162,8 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     name: "Technical Team",
     role: "Technical Team",
     accent: "cyan",
-    portrait_url: techHeadInDb?.portrait_url || krrishMember.portrait_url || pranjalMember.portrait_url || null,
+    portrait_url:
+      techHeadInDb?.portrait_url || krrishMember.portrait_url || pranjalMember.portrait_url || null,
     sort_order: techHeadInDb?.sort_order ?? 10,
     subMembers: [krrishMember, pranjalMember, ...extraTechMembers],
   };
@@ -2385,9 +2172,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const nishchayInDb = list.find((m) => m.name.toLowerCase().includes("nishchay"));
   const nishithaInDb = list.find((m) => m.name.toLowerCase().includes("nishitha"));
   const eventHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("event") ||
-      m.name.toLowerCase().includes("event")
+    (m) => m.role.toLowerCase().includes("event") || m.name.toLowerCase().includes("event"),
   );
 
   const nishchayMember: DbMember = {
@@ -2406,9 +2191,10 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   const extraEventMembers = list.filter(
     (m) =>
-      (m.team?.toLowerCase() === "event management team" || m.department?.toLowerCase() === "event management team") &&
+      (m.team?.toLowerCase() === "event management team" ||
+        m.department?.toLowerCase() === "event management team") &&
       !m.name.toLowerCase().includes("nishchay") &&
-      !m.name.toLowerCase().includes("nishitha")
+      !m.name.toLowerCase().includes("nishitha"),
   );
 
   const eventsTeamCard: DbMember = {
@@ -2416,7 +2202,11 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     name: "Event Management Team",
     role: "Event Management Team",
     accent: "cyan",
-    portrait_url: eventHeadInDb?.portrait_url || nishchayMember.portrait_url || nishithaMember.portrait_url || null,
+    portrait_url:
+      eventHeadInDb?.portrait_url ||
+      nishchayMember.portrait_url ||
+      nishithaMember.portrait_url ||
+      null,
     sort_order: eventHeadInDb?.sort_order ?? 12,
     subMembers: [nishchayMember, nishithaMember, ...extraEventMembers],
   };
@@ -2425,9 +2215,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const parthInDb = list.find((m) => m.name.toLowerCase().includes("parth"));
   const divyamInDb = list.find((m) => m.name.toLowerCase().includes("divyam"));
   const socialHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("social") ||
-      m.name.toLowerCase().includes("social")
+    (m) => m.role.toLowerCase().includes("social") || m.name.toLowerCase().includes("social"),
   );
 
   const parthMember: DbMember = {
@@ -2446,9 +2234,10 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   const extraSocialMembers = list.filter(
     (m) =>
-      (m.team?.toLowerCase() === "social media team" || m.department?.toLowerCase() === "social media team") &&
+      (m.team?.toLowerCase() === "social media team" ||
+        m.department?.toLowerCase() === "social media team") &&
       !m.name.toLowerCase().includes("parth") &&
-      !m.name.toLowerCase().includes("divyam")
+      !m.name.toLowerCase().includes("divyam"),
   );
 
   const socialTeamCard: DbMember = {
@@ -2456,7 +2245,8 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     name: "Social Media Team",
     role: "Social Media Team",
     accent: "cyan",
-    portrait_url: socialHeadInDb?.portrait_url || parthMember.portrait_url || divyamMember.portrait_url || null,
+    portrait_url:
+      socialHeadInDb?.portrait_url || parthMember.portrait_url || divyamMember.portrait_url || null,
     sort_order: socialHeadInDb?.sort_order ?? 14,
     subMembers: [parthMember, divyamMember, ...extraSocialMembers],
   };
@@ -2466,13 +2256,13 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const designPranjalInDb = list.find(
     (m) =>
       m.name.toLowerCase().includes("pranjal") &&
-      (m.role.toLowerCase().includes("design") || m.role.toLowerCase().includes("creative"))
+      (m.role.toLowerCase().includes("design") || m.role.toLowerCase().includes("creative")),
   );
   const designHeadInDb = list.find(
     (m) =>
       m.role.toLowerCase().includes("design") ||
       m.name.toLowerCase().includes("design") ||
-      m.role.toLowerCase().includes("creative")
+      m.role.toLowerCase().includes("creative"),
   );
 
   const ayushMember: DbMember = {
@@ -2493,7 +2283,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     (m) =>
       (m.team?.toLowerCase() === "design team" || m.department?.toLowerCase() === "design team") &&
       !m.name.toLowerCase().includes("ayush") &&
-      !m.name.toLowerCase().includes("pranjal")
+      !m.name.toLowerCase().includes("pranjal"),
   );
 
   const designTeamCard: DbMember = {
@@ -2501,7 +2291,11 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     name: "Design Team",
     role: "Design Team",
     accent: "cyan",
-    portrait_url: designHeadInDb?.portrait_url || ayushMember.portrait_url || pranjalDesignMember.portrait_url || null,
+    portrait_url:
+      designHeadInDb?.portrait_url ||
+      ayushMember.portrait_url ||
+      pranjalDesignMember.portrait_url ||
+      null,
     sort_order: designHeadInDb?.sort_order ?? 16,
     subMembers: [ayushMember, pranjalDesignMember, ...extraDesignMembers],
   };
@@ -2510,9 +2304,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const tejasInDb = list.find((m) => m.name.toLowerCase().includes("tejas"));
   const lakshyaInDb = list.find((m) => m.name.toLowerCase().includes("lakshya"));
   const financeHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("finance") ||
-      m.name.toLowerCase().includes("finance")
+    (m) => m.role.toLowerCase().includes("finance") || m.name.toLowerCase().includes("finance"),
   );
 
   const tejasMember: DbMember = {
@@ -2531,9 +2323,10 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   const extraFinanceMembers = list.filter(
     (m) =>
-      (m.team?.toLowerCase() === "finance team" || m.department?.toLowerCase() === "finance team") &&
+      (m.team?.toLowerCase() === "finance team" ||
+        m.department?.toLowerCase() === "finance team") &&
       !m.name.toLowerCase().includes("tejas") &&
-      !m.name.toLowerCase().includes("lakshya")
+      !m.name.toLowerCase().includes("lakshya"),
   );
 
   const financeTeamCard: DbMember = {
@@ -2541,21 +2334,21 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     name: "Finance Team",
     role: "Finance Team",
     accent: "cyan",
-    portrait_url: financeHeadInDb?.portrait_url || tejasMember.portrait_url || lakshyaMember.portrait_url || null,
+    portrait_url:
+      financeHeadInDb?.portrait_url ||
+      tejasMember.portrait_url ||
+      lakshyaMember.portrait_url ||
+      null,
     sort_order: financeHeadInDb?.sort_order ?? 18,
     subMembers: [tejasMember, lakshyaMember, ...extraFinanceMembers],
   };
 
   // Outreach Team
   const athravInDb = list.find(
-    (m) =>
-      m.name.toLowerCase().includes("athrav") ||
-      m.name.toLowerCase().includes("atharv")
+    (m) => m.name.toLowerCase().includes("athrav") || m.name.toLowerCase().includes("atharv"),
   );
   const outreachHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("outreach") ||
-      m.name.toLowerCase().includes("outreach")
+    (m) => m.role.toLowerCase().includes("outreach") || m.name.toLowerCase().includes("outreach"),
   );
 
   const athravMember: DbMember = {
@@ -2567,9 +2360,10 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   const extraOutreachMembers = list.filter(
     (m) =>
-      (m.team?.toLowerCase() === "outreach team" || m.department?.toLowerCase() === "outreach team") &&
+      (m.team?.toLowerCase() === "outreach team" ||
+        m.department?.toLowerCase() === "outreach team") &&
       !m.name.toLowerCase().includes("athrav") &&
-      !m.name.toLowerCase().includes("atharv")
+      !m.name.toLowerCase().includes("atharv"),
   );
 
   const outreachTeamCard: DbMember = {
@@ -2587,9 +2381,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const malharInDb = list.find((m) => m.name.toLowerCase().includes("malhar"));
   const tanishaInDb = list.find((m) => m.name.toLowerCase().includes("tanisha"));
   const culturalHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("cultural") ||
-      m.name.toLowerCase().includes("cultural")
+    (m) => m.role.toLowerCase().includes("cultural") || m.name.toLowerCase().includes("cultural"),
   );
 
   const mousamMember: DbMember = {
@@ -2618,7 +2410,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
       m.department?.toLowerCase() === "cultural team" &&
       !m.name.toLowerCase().includes("mousam") &&
       !m.name.toLowerCase().includes("malhar") &&
-      !m.name.toLowerCase().includes("tanisha")
+      !m.name.toLowerCase().includes("tanisha"),
   );
 
   const culturalTeamCard: DbMember = {
@@ -2639,9 +2431,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   // Decor Team
   const samyakInDb = list.find((m) => m.name.toLowerCase().includes("samyak"));
   const decorHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("decor") ||
-      m.name.toLowerCase().includes("decor")
+    (m) => m.role.toLowerCase().includes("decor") || m.name.toLowerCase().includes("decor"),
   );
 
   const samyakMember: DbMember = {
@@ -2652,9 +2442,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   };
 
   const extraDecorMembers = list.filter(
-    (m) =>
-      m.department?.toLowerCase() === "decor team" &&
-      !m.name.toLowerCase().includes("samyak")
+    (m) => m.department?.toLowerCase() === "decor team" && !m.name.toLowerCase().includes("samyak"),
   );
 
   const decorTeamCard: DbMember = {
@@ -2670,9 +2458,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   // Photography Team
   const aairahInDb = list.find((m) => m.name.toLowerCase().includes("aairah"));
   const photoHeadInDb = list.find(
-    (m) =>
-      m.role.toLowerCase().includes("photo") ||
-      m.name.toLowerCase().includes("photo")
+    (m) => m.role.toLowerCase().includes("photo") || m.name.toLowerCase().includes("photo"),
   );
 
   const aairahMember: DbMember = {
@@ -2685,7 +2471,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
   const extraPhotoMembers = list.filter(
     (m) =>
       m.department?.toLowerCase() === "photography team" &&
-      !m.name.toLowerCase().includes("aairah")
+      !m.name.toLowerCase().includes("aairah"),
   );
 
   const photoTeamCard: DbMember = {
@@ -2737,7 +2523,7 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
       !m.role.toLowerCase().includes("photo") &&
       !m.name.toLowerCase().includes("photo") &&
       !m.name.toLowerCase().includes("member name") &&
-      !m.role.toLowerCase().includes("media lead")
+      !m.role.toLowerCase().includes("media lead"),
   );
 
   return [
@@ -2761,9 +2547,7 @@ export function Panel({
 }: {
   onOverlayOpenChange?: ((open: boolean) => void) | undefined;
 } = {}) {
-  const [members, setMembers] = useState<DbMember[]>(() =>
-    processPanelMembers([])
-  );
+  const [members, setMembers] = useState<DbMember[]>(() => processPanelMembers([]));
   const [popupMember, setPopupMember] = useState<DbMember | null>(null);
   const [card3dCfg, setCard3dCfg] = useState<CardConfig>(DEFAULT_CARD_CONFIG);
   const sectionRef = useRef<HTMLElement>(null);
@@ -2807,9 +2591,16 @@ export function Panel({
 
   return (
     <>
-      <section id="panel" ref={sectionRef} className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40">
+      <section
+        id="panel"
+        ref={sectionRef}
+        className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40"
+      >
         <SectionTag n="04" label={label} />
-        <SplitHeading text={heading} className="mb-10 max-w-5xl font-display text-3xl sm:text-5xl font-black uppercase leading-[0.95] md:mb-16 md:text-8xl break-words" />
+        <SplitHeading
+          text={heading}
+          className="mb-10 max-w-5xl font-display text-3xl sm:text-5xl font-black uppercase leading-[0.95] md:mb-16 md:text-8xl break-words"
+        />
 
         {/* Visually hidden member list for SEO / accessibility */}
         <ul className="sr-only" aria-label="Panel members">
@@ -2848,14 +2639,24 @@ export function Panel({
                     />
                   ) : (
                     <div className="placeholder-tile absolute inset-0 flex items-start p-4">
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Portrait placeholder</span>
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                        Portrait placeholder
+                      </span>
                     </div>
                   )}
-                  <div className={`absolute inset-x-0 bottom-0 h-1/2 translate-y-full opacity-50 blur-2xl transition-transform duration-700 group-hover:translate-y-0 ${accentBg[p.accent]}`} />
+                  <div
+                    className={`absolute inset-x-0 bottom-0 h-1/2 translate-y-full opacity-50 blur-2xl transition-transform duration-700 group-hover:translate-y-0 ${accentBg[p.accent]}`}
+                  />
                 </div>
                 <figcaption className="mt-3 sm:mt-4 min-w-0">
-                  <p className={`truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs ${accentText[p.accent]}`}>{p.role}</p>
-                  <p className="font-display text-base font-black uppercase leading-tight sm:text-xl md:text-2xl group-hover:text-cyan transition-colors">{p.name}</p>
+                  <p
+                    className={`truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs ${accentText[p.accent]}`}
+                  >
+                    {p.role}
+                  </p>
+                  <p className="font-display text-base font-black uppercase leading-tight sm:text-xl md:text-2xl group-hover:text-cyan transition-colors">
+                    {p.name}
+                  </p>
                 </figcaption>
               </figure>
             </Reveal>
@@ -2868,7 +2669,9 @@ export function Panel({
         {popupMember && (
           <Suspense fallback={null}>
             <LazyPanelCardPopup
-              member={popupMember as unknown as import("@/components/panel3d/PanelCardPopup").PopupMember}
+              member={
+                popupMember as unknown as import("@/components/panel3d/PanelCardPopup").PopupMember
+              }
               cfg={card3dCfg}
               onClose={() => setPopupMember(null)}
             />

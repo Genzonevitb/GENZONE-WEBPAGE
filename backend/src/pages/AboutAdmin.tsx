@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { Save, Plus, Trash2 } from 'lucide-react'
+import { Save, Plus, Trash2, Box, ArrowRight } from 'lucide-react'
 
 interface Stat {
   id: string
@@ -123,10 +124,26 @@ export default function AboutAdmin() {
 
   return (
     <div className="p-6 md:p-10 max-w-2xl mx-auto">
-      <div className="mb-10">
+      <div className="mb-8">
         <p className="font-mono text-xs text-cyan tracking-[0.3em] uppercase mb-2">07 — About</p>
         <h1 className="font-display text-3xl font-black uppercase">About Section</h1>
         <p className="text-muted-foreground text-sm mt-2">Edit the about section text and stats counters.</p>
+      </div>
+
+      <div className="mb-8 rounded-2xl border border-cyan/30 bg-cyan/5 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Box size={18} className="text-cyan shrink-0" />
+          <p className="text-xs font-mono text-white/90">
+            Looking to edit the interactive 3D About Cube faces?
+          </p>
+        </div>
+        <Link
+          to="/about/cube"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan/15 border border-cyan/40 text-cyan font-mono text-xs uppercase tracking-wider hover:bg-cyan/25 transition-colors"
+        >
+          Open About Cube Editor
+          <ArrowRight size={13} />
+        </Link>
       </div>
 
       <div className="space-y-10">

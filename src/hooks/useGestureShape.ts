@@ -322,6 +322,7 @@ export interface UseGestureShapeOptions {
   maxDurationMs?: number | undefined;
   trailPathRef?: RefObject<SVGPathElement | null> | undefined;
   boundsShape?: "rect" | "circle" | undefined;
+  rebindKey?: unknown;
 }
 
 /**
@@ -339,6 +340,7 @@ export function useGestureShape({
   maxDurationMs = DEFAULT_MAX_DURATION_MS,
   trailPathRef,
   boundsShape = "rect",
+  rebindKey,
 }: UseGestureShapeOptions): void {
   const onMatchRef = useRef(onMatch);
   onMatchRef.current = onMatch;
@@ -633,5 +635,5 @@ export function useGestureShape({
       el.removeEventListener("touchmove", handleTouchMove);
       resetStroke(true);
     };
-  }, [targetRef, enabled, minDistance, minSegment, maxDurationMs, boundsShape]);
+  }, [targetRef, enabled, minDistance, minSegment, maxDurationMs, boundsShape, rebindKey]);
 }

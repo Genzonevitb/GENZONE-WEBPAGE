@@ -296,7 +296,7 @@ export default function Settings() {
               </div>
             </div>
             <p className="font-mono text-xs text-muted-foreground mb-5">
-              Customize what visitors see the 1st, 2nd, and 3rd time they draw a capital &quot;G&quot; inside the Hero GenZone logo or press &quot;g&quot; three times, and whether each message repeats or appears once per site visit.
+              Customize what visitors see the 1st, 2nd, and 3rd time they draw a capital &quot;G&quot; on the &quot;G&quot; symbol inside the Hero GenZone logo or press &quot;g&quot; three times, and whether each message repeats or appears once per site visit.
             </p>
             <div className="space-y-5">
               {easterEggSettings.map((s) => {

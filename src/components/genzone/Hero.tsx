@@ -185,7 +185,8 @@ export function Hero({
     onMatch: triggerCelebration,
     enabled: !overlayOpen && !celebrationOpen && !allExhausted,
     trailPathRef: logoTrailPathRef,
-    boundsShape: showLogo ? "circle" : "rect",
+    boundsShape: "rect",
+    rebindKey: `${showLogo}-${!overlayOpen && !allExhausted}`,
   });
 
   // Keyboard accessibility fallback: type "g" three times quickly outside inputs/dialogs
@@ -319,11 +320,12 @@ export function Hero({
             <span
               ref={logoZoneRef}
               data-easter-egg-logo-zone="true"
+              data-easter-egg-symbol="G"
               role="presentation"
               className={
                 showLogo
-                  ? "absolute inset-[10%] z-10 block rounded-full"
-                  : "absolute inset-0 z-10 block rounded-2xl"
+                  ? "pointer-events-auto absolute left-[11%] top-[14%] z-10 block h-[40%] w-[35%] rounded-2xl"
+                  : "pointer-events-auto absolute left-[4%] top-[20%] z-10 block h-[60%] w-[18%] rounded-xl"
               }
               style={{
                 touchAction: "none",
