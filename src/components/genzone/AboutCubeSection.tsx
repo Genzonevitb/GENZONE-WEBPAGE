@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { Maximize2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSiteConfig } from "@/lib/config-context";
@@ -57,31 +57,31 @@ function CubeFaceContent({
   return (
     <div
       ref={contentRef}
-      className="about-cube-face-inner relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-7"
+      className="about-cube-face-inner relative flex h-full w-full flex-col overflow-hidden rounded-2xl bg-black/25 p-4 sm:p-6"
     >
       {/* Subtle diagonal glass sheen */}
       <div className="about-cube-sheen pointer-events-none absolute inset-0" aria-hidden="true" />
 
-      {/* Top expand icon */}
-      <div className="relative z-10 flex justify-end">
+      {/* Full-box heading + expand icon */}
+      <div className="relative z-10 flex items-start justify-between gap-2.5">
+        <h3
+          className="font-display text-[17px] font-black uppercase leading-[1.1] tracking-tight text-white sm:text-2xl"
+          style={{ textShadow: "0 2px 16px rgba(0, 0, 0, 0.9)" }}
+        >
+          {face.title}
+        </h3>
         <span
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black/40 text-white/65 transition-colors group-hover:border-white/40 group-hover:text-white"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/15 bg-black/40 text-white/65 transition-colors group-hover:border-white/40 group-hover:text-white sm:h-7 sm:w-7"
           aria-hidden="true"
         >
           <Maximize2 size={13} />
         </span>
       </div>
 
-      {/* Heading + 4-line clamped info */}
-      <div className="relative z-10 my-auto rounded-xl bg-black/45 px-3.5 py-3 sm:px-4 sm:py-3.5">
-        <h3
-          className="font-display text-lg font-black uppercase leading-[1.08] tracking-tight text-white sm:text-2xl"
-          style={{ textShadow: "0 2px 16px rgba(0, 0, 0, 0.9)" }}
-        >
-          {face.title}
-        </h3>
+      {/* Full-box body info (desktop + mobile) */}
+      <div className="relative z-10 mt-2.5 flex min-h-0 flex-1 flex-col justify-start overflow-hidden sm:mt-3.5">
         <p
-          className="mt-2.5 line-clamp-4 text-sm leading-relaxed text-white/90 sm:mt-3 sm:text-[15px]"
+          className="text-[13px] leading-[1.48] text-white/92 sm:text-[15px] sm:leading-relaxed"
           style={{ textShadow: "0 1px 10px rgba(0, 0, 0, 0.9)" }}
         >
           {face.body}
@@ -89,7 +89,7 @@ function CubeFaceContent({
       </div>
 
       {/* Tap to enlarge cue */}
-      <div className="relative z-10 flex items-center justify-end border-t border-white/10 pt-2.5 sm:pt-3">
+      <div className="relative z-10 mt-2.5 flex items-center justify-end border-t border-white/10 pt-2 sm:mt-3 sm:pt-2.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/60">
           Tap to enlarge
         </span>
@@ -610,62 +610,6 @@ export function AboutCubeSection() {
                   );
                 })}
               </div>
-            </div>
-
-            {/* Compact left/right face controls & indicator dots */}
-            <div className="relative z-10 mt-6 flex items-center gap-4 sm:mt-8">
-              <button
-                type="button"
-                aria-label="Rotate to previous cube face"
-                onClick={() => {
-                  snapToSlot((targetSlotRef.current + 3) % 4);
-                  velocityRef.current = 0;
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/75 transition-colors hover:border-cyan hover:text-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-              >
-                <ChevronLeft size={16} />
-              </button>
-
-              <div
-                className="flex items-center gap-2.5"
-                role="group"
-                aria-label="Cube face indicators"
-              >
-                {cubeSlots.map(({ slot, face, accent }) => {
-                  const theme = CUBE_ACCENT_THEMES[accent];
-                  const isActive = activeSlot === slot;
-                  return (
-                    <button
-                      key={`dot-${slot}`}
-                      type="button"
-                      aria-label={`Show ${face.title}`}
-                      aria-current={isActive ? "true" : undefined}
-                      onClick={() => {
-                        snapToSlot(slot);
-                        velocityRef.current = 0;
-                      }}
-                      className={`h-2.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan ${
-                        isActive ? "w-7" : "w-2.5 opacity-45 hover:opacity-80"
-                      }`}
-                      style={{
-                        background: isActive ? theme.dotColor : "rgba(255,255,255,0.45)",
-                      }}
-                    />
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                aria-label="Rotate to next cube face"
-                onClick={() => {
-                  snapToSlot((targetSlotRef.current + 1) % 4);
-                  velocityRef.current = 0;
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/75 transition-colors hover:border-cyan hover:text-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-              >
-                <ChevronRight size={16} />
-              </button>
             </div>
           </div>
         )}

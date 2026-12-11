@@ -9,8 +9,8 @@
 }
 
 .about-cube-prism {
-  --cube-w: min(62vw, 250px);
-  --cube-h: clamp(265px, 72vw, 315px);
+  --cube-w: min(64vw, 256px);
+  --cube-h: clamp(285px, 76vw, 330px);
   width: var(--cube-w);
   height: var(--cube-h);
   transform-style: preserve-3d;

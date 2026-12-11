@@ -120,6 +120,12 @@ describe("AboutCubeSection & AboutCubeModal (sideways Y rotation)", () => {
     expect(Number(backFace.style.opacity)).toBeGreaterThanOrEqual(0.08);
     expect(Number(backFace.style.opacity)).toBeLessThanOrEqual(0.16);
     expect(backInner.style.visibility).toBe("hidden");
+
+    // Bottom cube navigation (< • • • • >) is removed on all viewports
+    expect(screen.queryByRole("group", { name: /Cube face indicators/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Rotate to (previous|next) cube face/i }),
+    ).toBeNull();
   });
 
   it("renders custom Supabase faces and falls back to default main heading when settings.about_heading is empty", async () => {
