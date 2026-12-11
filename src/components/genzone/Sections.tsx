@@ -1954,14 +1954,6 @@ const DESIGN_TEAM_DEFAULT: DbMember = {
       portrait_url: null,
       sort_order: 16,
     },
-    {
-      id: "design-colead-pranjal",
-      name: "Pranjal",
-      role: "Design Co-Lead",
-      accent: "cyan",
-      portrait_url: null,
-      sort_order: 17,
-    },
   ],
 };
 
@@ -2253,11 +2245,6 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
 
   // Design Team
   const ayushInDb = list.find((m) => m.name.toLowerCase().includes("ayush"));
-  const designPranjalInDb = list.find(
-    (m) =>
-      m.name.toLowerCase().includes("pranjal") &&
-      (m.role.toLowerCase().includes("design") || m.role.toLowerCase().includes("creative")),
-  );
   const designHeadInDb = list.find(
     (m) =>
       m.role.toLowerCase().includes("design") ||
@@ -2269,13 +2256,6 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     ...(ayushInDb || DESIGN_TEAM_DEFAULT.subMembers![0]),
     name: "Ayush",
     role: "Design Lead",
-    accent: "cyan",
-  };
-
-  const pranjalDesignMember: DbMember = {
-    ...(designPranjalInDb || DESIGN_TEAM_DEFAULT.subMembers![1]),
-    name: "Pranjal",
-    role: "Design Co-Lead",
     accent: "cyan",
   };
 
@@ -2294,10 +2274,9 @@ function processPanelMembers(list: DbMember[]): DbMember[] {
     portrait_url:
       designHeadInDb?.portrait_url ||
       ayushMember.portrait_url ||
-      pranjalDesignMember.portrait_url ||
       null,
     sort_order: designHeadInDb?.sort_order ?? 16,
-    subMembers: [ayushMember, pranjalDesignMember, ...extraDesignMembers],
+    subMembers: [ayushMember, ...extraDesignMembers],
   };
 
   // Finance Team
