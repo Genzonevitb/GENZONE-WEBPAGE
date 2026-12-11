@@ -391,10 +391,6 @@ export function AboutVoicesStrip() {
         {/* Voices section label + heading */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 sm:mb-10">
           <div>
-            <div className="mb-3 flex items-center gap-3 font-mono text-xs uppercase tracking-[0.28em] text-muted-foreground">
-              <span className="h-px w-8 bg-cyan/70" aria-hidden="true" />
-              <span className="text-cyan">{sectionLabel}</span>
-            </div>
             <SplitHeading
               text={sectionHeading}
               className="max-w-3xl font-display text-2xl font-black uppercase leading-[0.98] break-words sm:text-4xl md:text-5xl"
