@@ -45,10 +45,9 @@ export function SplitHeading({ text, className }: { text: string; className?: st
   );
 }
 
-export function SectionTag({ n, label }: { n: string; label: string }) {
+export function SectionTag({ label, n }: { label: string; n?: string }) {
   return (
     <div className="mb-8 flex items-center gap-4 font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground">
-      <span className="text-cyan">{n}</span>
       <span className="h-px w-12 bg-border" />
       {label}
     </div>
