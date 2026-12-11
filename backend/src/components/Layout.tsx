@@ -20,6 +20,7 @@ import {
   PanelBottom,
   CreditCard,
   Box,
+  Quote,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { to: '/panel/3d-cards', label: '3D ID Cards', icon: CreditCard, end: false },
   { to: '/feedback', label: 'Feedback', icon: MessageSquare, end: false },
   { to: '/about/cube', label: 'About Cube', icon: Box, end: false },
+  { to: '/messages', label: 'Messages', icon: Quote, end: false },
   { to: '/about/layout', label: 'About Layout', icon: LayoutTemplate, end: false },
   { to: '/footer', label: 'Footer', icon: PanelBottom, end: false },
   { to: '/text-typography', label: 'Text & Typography', icon: Type, end: false },

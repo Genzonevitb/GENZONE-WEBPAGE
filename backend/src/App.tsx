@@ -13,6 +13,7 @@ import Settings from './pages/Settings'
 import HeroAdmin from './pages/HeroAdmin'
 import AboutAdmin from './pages/AboutAdmin'
 import AboutCubeAdmin from './pages/AboutCubeAdmin'
+import MessagesAdmin from './pages/MessagesAdmin'
 import SectionHeadingsAdmin from './pages/SectionHeadingsAdmin'
 import AlbumsAdmin from './pages/AlbumsAdmin'
 import IntroAdmin from './pages/IntroAdmin'
@@ -47,6 +48,7 @@ export default function App() {
               <Route path="text-typography" element={<TextTypography />} />
               <Route path="about/layout" element={<AboutLayoutEditor />} />
               <Route path="about/cube" element={<AboutCubeAdmin />} />
+              <Route path="messages" element={<MessagesAdmin />} />
               <Route path="footer" element={<FooterAdmin />} />
               <Route path="settings" element={<Settings />} />
               <Route path="settings/hero" element={<HeroAdmin />} />

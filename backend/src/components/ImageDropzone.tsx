@@ -3,6 +3,7 @@ import { ImagePlus, X } from 'lucide-react'
 
 interface ImageDropzoneProps {
   onFile: (file: File) => void
+  onClear?: () => void
   currentUrl?: string
   label?: string
   maxMB?: number
@@ -10,6 +11,7 @@ interface ImageDropzoneProps {
 
 export default function ImageDropzone({
   onFile,
+  onClear,
   currentUrl,
   label = 'Drop image here or click to browse',
   maxMB = 15,
@@ -81,7 +83,9 @@ export default function ImageDropzone({
               onClick={(e) => {
                 e.stopPropagation()
                 setPreview(null)
+                onClear?.()
               }}
+              aria-label="Remove image"
               className="absolute top-2 right-2 bg-background/80 rounded-full p-1 hover:bg-pink/20 hover:text-pink transition-colors"
             >
               <X size={14} />

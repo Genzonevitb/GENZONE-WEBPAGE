@@ -18,12 +18,15 @@ vi.mock("@/lib/config-context", async (importOriginal) => {
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({
           order: () => ({
             order: () => ({
-              limit: () => Promise.resolve(mockDbResponse),
+              limit: () =>
+                Promise.resolve(
+                  table === "about_cube_faces" ? mockDbResponse : { data: [], error: null },
+                ),
             }),
           }),
         }),

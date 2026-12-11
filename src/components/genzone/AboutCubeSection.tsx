@@ -12,6 +12,7 @@ import {
   type AboutCubeFace,
 } from "@/content/aboutCube";
 import { AboutCubeModal } from "./AboutCubeModal";
+import { AboutVoicesStrip } from "./AboutVoicesStrip";
 import "./AboutCubeSection.css";
 
 const IDLE_SPEED_DEG_SEC = -16; // 22.5s per full 360deg Y-axis turn
@@ -614,6 +615,8 @@ export function AboutCubeSection() {
           </div>
         )}
       </div>
+
+      <AboutVoicesStrip />
 
       <AboutCubeModal
         faces={faces}
