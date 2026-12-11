@@ -411,7 +411,26 @@ export function About() {
     }
 
     if (el.type === "stats") {
-      return null;
+      return (
+        <div
+          key={el.id}
+          style={{
+            position: "absolute",
+            left: `${el.x}%`,
+            top: `${el.y}%`,
+            width: `${el.w}%`,
+          }}
+        >
+          <Reveal delay={0.2} className="grid grid-cols-3 gap-3 border-t pt-4 sm:gap-4">
+            {displayStats.map(([id, n, l, c]) => (
+              <div key={id} className="min-w-0">
+                <div className={`font-display text-2xl font-black sm:text-3xl md:text-4xl ${c}`}>{n}</div>
+                <div className="truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs">{l}</div>
+              </div>
+            ))}
+          </Reveal>
+        </div>
+      );
     }
 
     return null;
@@ -424,49 +443,19 @@ export function About() {
         <section
           id="about"
           ref={ref}
-          className="relative overflow-hidden px-5 py-28 md:px-16 md:py-40 flex flex-col justify-between"
+          className="relative overflow-hidden px-5 py-28 md:px-16 md:py-40"
           style={{ minHeight: `${aboutLayout?.section_height_desktop || 800}px` }}
         >
-          <div>
-            {aboutLayout!.desktop_config!.elements!.map((el) => renderLayoutElement(el))}
-          </div>
-          <div className="relative z-10 mt-12 max-w-4xl">
-            <Reveal delay={0.2} className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6">
-              {displayStats.map(([id, n, l, c], idx) => {
-                const borderGlow = idx === 0 ? "border-cyan/30 bg-cyan/5" : idx === 1 ? "border-pink/30 bg-pink/5" : "border-yellow/30 bg-yellow/5";
-                return (
-                  <div key={id} className={`min-w-0 rounded-2xl border p-5 backdrop-blur-md transition-transform duration-300 hover:scale-105 ${borderGlow}`}>
-                    <div className={`font-display text-3xl font-black sm:text-4xl md:text-5xl ${c}`}>{n}</div>
-                    <div className="truncate font-mono text-xs uppercase tracking-widest text-muted-foreground mt-2">{l}</div>
-                  </div>
-                );
-              })}
-            </Reveal>
-          </div>
+          {aboutLayout!.desktop_config!.elements!.map((el) => renderLayoutElement(el))}
         </section>
       ) : hasMobileLayout && !isDesktop ? (
         <section
           id="about"
           ref={ref}
-          className="relative overflow-hidden px-5 py-20 flex flex-col justify-between"
+          className="relative overflow-hidden px-5 py-20"
           style={{ minHeight: `${aboutLayout?.section_height_mobile || 1000}px` }}
         >
-          <div>
-            {aboutLayout!.mobile_config!.elements!.map((el) => renderLayoutElement(el))}
-          </div>
-          <div className="relative z-10 mt-12 max-w-4xl">
-            <Reveal delay={0.2} className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6">
-              {displayStats.map(([id, n, l, c], idx) => {
-                const borderGlow = idx === 0 ? "border-cyan/30 bg-cyan/5" : idx === 1 ? "border-pink/30 bg-pink/5" : "border-yellow/30 bg-yellow/5";
-                return (
-                  <div key={id} className={`min-w-0 rounded-2xl border p-5 backdrop-blur-md transition-transform duration-300 hover:scale-105 ${borderGlow}`}>
-                    <div className={`font-display text-3xl font-black sm:text-4xl md:text-5xl ${c}`}>{n}</div>
-                    <div className="truncate font-mono text-xs uppercase tracking-widest text-muted-foreground mt-2">{l}</div>
-                  </div>
-                );
-              })}
-            </Reveal>
-          </div>
+          {aboutLayout!.mobile_config!.elements!.map((el) => renderLayoutElement(el))}
         </section>
       ) : (
         /* Full fallback to existing layout */
@@ -484,20 +473,16 @@ export function About() {
               <Reveal delay={0.1}>
                 <p className="text-foreground">{story}</p>
               </Reveal>
+              <Reveal delay={0.2} className="grid grid-cols-3 gap-3 pt-4 sm:gap-4 sm:pt-6">
+                {displayStats.map(([id, n, l, c]) => (
+                  <div key={id} className="min-w-0 border-t pt-3 sm:pt-4">
+                    <div className={`font-display text-2xl font-black sm:text-3xl md:text-4xl ${c}`}>{n}</div>
+                    <div className="truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs">{l}</div>
+                  </div>
+                ))}
+              </Reveal>
             </div>
           </div>
-          {/* Stats below the text columns, guaranteed not to overlap */}
-          <Reveal delay={0.2} className="mt-12 sm:mt-16 md:mt-20 grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6 max-w-4xl">
-            {displayStats.map(([id, n, l, c], idx) => {
-              const borderGlow = idx === 0 ? "border-cyan/30 bg-cyan/5" : idx === 1 ? "border-pink/30 bg-pink/5" : "border-yellow/30 bg-yellow/5";
-              return (
-                <div key={id} className={`min-w-0 rounded-2xl border p-5 backdrop-blur-md transition-transform duration-300 hover:scale-105 ${borderGlow}`}>
-                  <div className={`font-display text-3xl font-black sm:text-4xl md:text-5xl ${c}`}>{n}</div>
-                  <div className="truncate font-mono text-xs uppercase tracking-widest text-muted-foreground mt-2">{l}</div>
-                </div>
-              );
-            })}
-          </Reveal>
         </section>
       )}
     </>
