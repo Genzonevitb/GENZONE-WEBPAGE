@@ -55,12 +55,12 @@ export function Nav() {
 
   return (
     <>
-      <a href="#home" onClick={(e) => scrollToSection(e, "home")} className="fixed left-3 top-3 z-50 md:left-8 md:top-5" aria-label={`${clubName} home`}>
+      <a href="#home" onClick={(e) => scrollToSection(e, "home")} className="fixed left-3 top-3 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/20 shadow-lg md:h-12 md:w-12 md:left-8 md:top-5" aria-label={`${clubName} home`}>
         {showLogo ? (
           <img
             src={logoUrl!}
             alt={clubName}
-            className="h-10 w-auto max-w-[40px] object-contain mix-blend-screen transition-transform hover:scale-110 sm:h-11 sm:max-w-[52px] md:h-12 md:max-w-[64px]"
+            className="h-8 w-8 rounded-full object-cover mix-blend-screen transition-transform hover:scale-110 sm:h-9 sm:w-9 md:h-10 md:w-10"
             onError={() => setLogoError(true)}
           />
         ) : (
