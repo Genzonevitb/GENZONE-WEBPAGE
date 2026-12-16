@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { Save, Plus, Trash2, GripVertical } from 'lucide-react'
+import { Save, Plus, Trash2, GripVertical, Orbit, ArrowRight } from 'lucide-react'
 
 interface MarqueeWord {
   id: string
@@ -126,10 +127,20 @@ export default function HeroAdmin() {
 
   return (
     <div className="p-6 md:p-10 max-w-2xl mx-auto">
-      <div className="mb-10">
-        <p className="font-mono text-xs text-cyan tracking-[0.3em] uppercase mb-2">06 — Hero</p>
-        <h1 className="font-display text-3xl font-black uppercase">Hero Section</h1>
-        <p className="text-muted-foreground text-sm mt-2">Edit the main headline, subtitle, and scrolling marquee words.</p>
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-xs text-cyan tracking-[0.3em] uppercase mb-2">06 — Hero</p>
+          <h1 className="font-display text-3xl font-black uppercase">Hero Section</h1>
+          <p className="text-muted-foreground text-sm mt-2">Edit the main headline, subtitle, and scrolling marquee words.</p>
+        </div>
+        <Link
+          to="/settings/hero/3d-scroll"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-pink/50 bg-pink/10 font-mono text-xs font-semibold uppercase tracking-wider text-pink hover:bg-pink/20 transition-colors"
+        >
+          <Orbit size={14} />
+          3D Scroll Effect
+          <ArrowRight size={13} />
+        </Link>
       </div>
 
       <div className="space-y-10">

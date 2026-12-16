@@ -499,6 +499,7 @@ export function AboutCubeSection() {
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4 sm:mb-14">
           <SplitHeading
             text={mainHeading}
+            immediate
             className="max-w-4xl font-display text-3xl font-black uppercase leading-[0.95] break-words sm:text-5xl md:text-7xl"
           />
           {!reduceMotion && (

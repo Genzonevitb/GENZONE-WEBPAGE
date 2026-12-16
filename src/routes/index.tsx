@@ -3,21 +3,44 @@ import { useState } from "react";
 import { Intro } from "@/components/genzone/Intro";
 import { Nav } from "@/components/genzone/Nav";
 import { Hero } from "@/components/genzone/Hero";
+import { mergeHeroScroll3DConfig, Scroll3D, Scroll3DEmerge } from "@/components/genzone/Scroll3D";
 import { About, Events, Gallery, Panel } from "@/components/genzone/Sections";
 import { Feedback, Footer } from "@/components/genzone/Feedback";
-import { SiteConfigProvider } from "@/lib/config-context";
+import { SiteConfigProvider, useSiteConfig } from "@/lib/config-context";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "GenZone — Not Another Club" },
-      { name: "description", content: "GenZone is a college creative and technical club where creativity gets louder and ideas get bolder." },
+      {
+        name: "description",
+        content:
+          "GenZone is a college creative and technical club where creativity gets louder and ideas get bolder.",
+      },
       { property: "og:title", content: "GenZone — Not Another Club" },
-      { property: "og:description", content: "Where creativity gets louder, ideas get bolder, and possibilities have no limits." },
+      {
+        property: "og:description",
+        content:
+          "Where creativity gets louder, ideas get bolder, and possibilities have no limits.",
+      },
     ],
   }),
   component: Index,
 });
+
+function HomeHeroWithAbout({ ready, overlayOpen }: { ready: boolean; overlayOpen: boolean }) {
+  const siteConfig = useSiteConfig();
+  const scroll3dConfig = mergeHeroScroll3DConfig(siteConfig["hero.scroll3d"]);
+
+  return (
+    <Scroll3D config={scroll3dConfig} ready={ready}>
+      <Hero ready={ready} overlayOpen={overlayOpen} />
+      <Scroll3DEmerge>
+        <About />
+      </Scroll3DEmerge>
+    </Scroll3D>
+  );
+}
 
 function Index() {
   const [ready, setReady] = useState(false);
@@ -28,8 +51,7 @@ function Index() {
         <Intro onDone={() => setReady(true)} />
         <Nav />
         <main>
-          <Hero ready={ready} overlayOpen={cardOverlayOpen} />
-          <About />
+          <HomeHeroWithAbout ready={ready} overlayOpen={cardOverlayOpen} />
           <Events />
           <Gallery />
           <Panel onOverlayOpenChange={setCardOverlayOpen} />

@@ -21,6 +21,7 @@ import {
   CreditCard,
   Box,
   Quote,
+  Orbit,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { to: '/global-controls', label: 'Global Controls', icon: Sliders, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
   { to: '/settings/hero', label: 'Hero', icon: Zap, end: false },
+  { to: '/settings/hero/3d-scroll', label: 'Hero 3D Scroll', icon: Orbit, end: false },
   { to: '/settings/about', label: 'About', icon: Info, end: false },
   { to: '/settings/sections', label: 'Sections', icon: Layers, end: false },
 ]

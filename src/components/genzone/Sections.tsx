@@ -203,11 +203,23 @@ function useSettings(keys: string[]) {
 const DEFAULT_MARQUEE = ["Create", "Build", "Design", "Code", "Perform", "Repeat"];
 const ACCENT_CYCLE = ["cyan", "pink", "yellow"] as const;
 
-function Marquee({ words }: { words: string[] }) {
+export function MarqueeStrip() {
+  const [words, setWords] = useState<string[]>(DEFAULT_MARQUEE);
+
+  useEffect(() => {
+    supabase
+      .from("marquee_words")
+      .select("word, sort_order")
+      .order("sort_order", { ascending: true })
+      .then(({ data }) => {
+        if (data && data.length > 0) setWords(data.map((r) => r.word));
+      });
+  }, []);
+
   const row = [...words, ...words];
   return (
-    <div className="overflow-hidden border-y bg-charcoal py-5" aria-hidden>
-      <div className="animate-marquee flex w-max gap-10 font-display text-3xl font-black uppercase md:text-5xl">
+    <div className="w-full overflow-hidden border-y border-white/10 bg-charcoal/90 py-3.5 sm:py-4" aria-hidden>
+      <div className="animate-marquee flex w-max gap-10 font-display text-2xl font-black uppercase sm:text-3xl md:text-4xl">
         {row.map((w, i) => (
           <span
             key={i}
@@ -223,24 +235,7 @@ function Marquee({ words }: { words: string[] }) {
 
 // ─── About ───────────────────────────────────────────────────
 export function About() {
-  const [marqueeWords, setMarqueeWords] = useState<string[]>(DEFAULT_MARQUEE);
-
-  useEffect(() => {
-    supabase
-      .from("marquee_words")
-      .select("word, sort_order")
-      .order("sort_order", { ascending: true })
-      .then(({ data }) => {
-        if (data && data.length > 0) setMarqueeWords(data.map((r) => r.word));
-      });
-  }, []);
-
-  return (
-    <>
-      <Marquee words={marqueeWords} />
-      <AboutCubeSection />
-    </>
-  );
+  return <AboutCubeSection />;
 }
 
 // ─── Event Details Popup ─────────────────────────────────────

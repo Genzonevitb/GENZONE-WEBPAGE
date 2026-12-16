@@ -32,20 +32,51 @@ export function Nav() {
   }, []);
 
   useEffect(() => {
-    const obs = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
-      { rootMargin: "-45% 0px -50% 0px" },
-    );
+    const syncSpy = () => {
+      const emergeEl = document.querySelector<HTMLElement>('[data-scroll3d-emerge="true"]');
+      const homeActive = emergeEl ? emergeEl.dataset["emergeActive"] !== "true" : true;
+      const mid = window.innerHeight * 0.48;
+      let picked: string | null = null;
+      for (const n of navItems) {
+        if (n.id === "about" && emergeEl && homeActive) continue;
+        const el = document.getElementById(n.id);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (r.top <= mid && r.bottom >= mid) {
+          picked = n.id;
+        }
+      }
+      if (!picked && emergeEl && homeActive && window.scrollY < window.innerHeight * 2) {
+        picked = "home";
+      }
+      if (picked) setActive(picked);
+    };
+
+    const obs = new IntersectionObserver(() => syncSpy(), { rootMargin: "-45% 0px -50% 0px" });
     navItems.forEach((n) => {
       const el = document.getElementById(n.id);
       if (el) obs.observe(el);
     });
-    return () => obs.disconnect();
+    window.addEventListener("scroll", syncSpy, { passive: true });
+    syncSpy();
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("scroll", syncSpy);
+    };
   }, []);
 
   const scrollToSection = (e: React.MouseEvent<HTMLElement>, id: string) => {
     e.preventDefault();
     setActive(id);
+    if (id === "about") {
+      const emergeEl = document.querySelector<HTMLElement>('[data-scroll3d-emerge="true"]');
+      if (emergeEl) {
+        const y = emergeEl.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: y, behavior: "smooth" });
+        window.history.replaceState(null, "", "#about");
+        return;
+      }
+    }
     const target = document.getElementById(id);
     if (target) {
       target.scrollIntoView({ behavior: "smooth" });
@@ -55,7 +86,12 @@ export function Nav() {
 
   return (
     <>
-      <a href="#home" onClick={(e) => scrollToSection(e, "home")} className="fixed left-3 top-3 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/20 shadow-lg md:h-12 md:w-12 md:left-8 md:top-5" aria-label={`${clubName} home`}>
+      <a
+        href="#home"
+        onClick={(e) => scrollToSection(e, "home")}
+        className="fixed left-3 top-3 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/20 shadow-lg md:h-12 md:w-12 md:left-8 md:top-5"
+        aria-label={`${clubName} home`}
+      >
         {showLogo ? (
           <img
             src={logoUrl!}

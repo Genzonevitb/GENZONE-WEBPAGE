@@ -11,6 +11,7 @@ import Panel from './pages/Panel'
 import Feedback from './pages/Feedback'
 import Settings from './pages/Settings'
 import HeroAdmin from './pages/HeroAdmin'
+import HeroScroll3DAdmin from './pages/HeroScroll3DAdmin'
 import AboutAdmin from './pages/AboutAdmin'
 import AboutCubeAdmin from './pages/AboutCubeAdmin'
 import MessagesAdmin from './pages/MessagesAdmin'
@@ -52,6 +53,7 @@ export default function App() {
               <Route path="footer" element={<FooterAdmin />} />
               <Route path="settings" element={<Settings />} />
               <Route path="settings/hero" element={<HeroAdmin />} />
+              <Route path="settings/hero/3d-scroll" element={<HeroScroll3DAdmin />} />
               <Route path="settings/about" element={<AboutAdmin />} />
               <Route path="settings/sections" element={<SectionHeadingsAdmin />} />
             </Route>

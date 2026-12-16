@@ -393,6 +393,7 @@ export function AboutVoicesStrip() {
           <div>
             <SplitHeading
               text={sectionHeading}
+              immediate
               className="max-w-3xl font-display text-2xl font-black uppercase leading-[0.98] break-words sm:text-4xl md:text-5xl"
             />
           </div>
