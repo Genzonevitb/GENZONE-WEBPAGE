@@ -1483,24 +1483,7 @@ export function createFluidSwirlMuralCanvas(
   const rightRgb = isFlip ? "228,142,68" : "212,56,136";
   const midRgb = "36,204,218";
 
-  // Soft perimeter color clouds concentrated along lower & side edges (never muddy across center text)
-  const drawBloom = (cx: number, cy: number, r: number, rgb: string, peak: number) => {
-    const sr = r * scale;
-    const g = ctx.createRadialGradient(cx, cy, sr * 0.06, cx, cy, sr);
-    g.addColorStop(0, `rgba(${rgb},${peak})`);
-    g.addColorStop(0.55, `rgba(${rgb},${(peak * 0.34).toFixed(2)})`);
-    g.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-  };
-
-  drawBloom(w * 0.09, h * 0.68, 220, leftRgb, 0.42);
-  drawBloom(w * 0.2, h * 0.9, 210, leftRgb, 0.48);
-  drawBloom(w * 0.5, h * 0.92, 220, midRgb, 0.44);
-  drawBloom(w * 0.84, h * 0.78, 230, rightRgb, 0.44);
-  drawBloom(w * 0.92, h * 0.46, 175, isFlip ? midRgb : "138,62,214", 0.32);
-
-  // Silky feathered contour smoke ribbons strictly along bottom border & outer corners
+  // Thin flowing light streaks (zero wide radial blobs) feathering cleanly to zero before quad borders
   let seed = isFlip ? 4091 : 2029;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -1508,50 +1491,64 @@ export function createFluidSwirlMuralCanvas(
   };
 
   ctx.save();
-  ctx.shadowBlur = lowEnd ? 0 : 12;
-  const horizCount = lowEnd ? 14 : 34;
-  for (let i = 0; i < horizCount; i += 1) {
-    const t = i / Math.max(1, horizCount - 1);
-    const baseY = h * (0.8 + (rand() - 0.3) * 0.24);
-    const amp = (14 + rand() * 32) * scale;
-    const phase = rand() * Math.PI * 2;
-    const freq = (0.007 + rand() * 0.007) / scale;
+  ctx.lineCap = "round";
+  ctx.globalCompositeOperation = "lighter";
 
-    const grad = ctx.createLinearGradient(0, baseY - 40 * scale, w, baseY + 40 * scale);
-    grad.addColorStop(0, `rgba(${leftRgb},${(0.05 + rand() * 0.08).toFixed(3)})`);
-    grad.addColorStop(0.45, `rgba(${midRgb},${(0.045 + rand() * 0.075).toFixed(3)})`);
-    grad.addColorStop(1, `rgba(${rightRgb},${(0.05 + rand() * 0.08).toFixed(3)})`);
+  const strandCount = lowEnd ? 18 : 34;
+  for (let i = 0; i < strandCount; i += 1) {
+    const t = i / Math.max(1, strandCount - 1);
+    const bandY = h * (0.24 + t * 0.56 + (rand() - 0.5) * 0.08);
+    const amp = (14 + rand() * 26) * scale;
+    const phase = rand() * Math.PI * 2;
+    const freq = (0.008 + rand() * 0.006) / scale;
+    const peakA = (0.07 + rand() * 0.09).toFixed(3);
+    const midA = (0.05 + rand() * 0.08).toFixed(3);
+
+    const x0 = w * 0.14;
+    const x1 = w * 0.86;
+    const grad = ctx.createLinearGradient(x0, bandY, x1, bandY);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(0.22, `rgba(${leftRgb},${peakA})`);
+    grad.addColorStop(0.5, `rgba(${midRgb},${midA})`);
+    grad.addColorStop(0.78, `rgba(${rightRgb},${peakA})`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
 
     ctx.strokeStyle = grad;
-    if (!lowEnd) ctx.shadowColor = t < 0.45 ? `rgba(${leftRgb},0.22)` : `rgba(${rightRgb},0.22)`;
-    ctx.lineWidth = (8 + rand() * 18) * scale;
-    ctx.lineCap = "round";
+    ctx.lineWidth = (1.6 + rand() * 3.4) * scale;
     ctx.beginPath();
-    const xStep = lowEnd ? 24 : 18;
-    for (let x = -10; x <= w + 10; x += xStep) {
-      const edgeLift = Math.pow(Math.abs(x / w - 0.5) * 2, 1.8) * 145 * scale;
-      const y = baseY - edgeLift * (0.45 + t * 0.5) + Math.sin(x * freq + phase) * amp;
-      if (x === -10) ctx.moveTo(x, y);
+    const xStep = lowEnd ? 22 : 14;
+    for (let x = x0; x <= x1; x += xStep) {
+      const u = (x - x0) / Math.max(1, x1 - x0);
+      const arch = Math.sin(u * Math.PI) * 34 * scale * (t < 0.5 ? -1 : 1);
+      const y = bandY + arch + Math.sin(x * freq + phase) * amp;
+      if (x === x0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
 
-  const vertCount = lowEnd ? 6 : 14;
+  const vertCount = lowEnd ? 5 : 10;
   for (const side of [-1, 1] as const) {
     const rgb = side === -1 ? leftRgb : rightRgb;
     for (let k = 0; k < vertCount; k += 1) {
-      const xBase = side === -1 ? (26 + k * 7) * scale : w - (26 + k * 7) * scale;
-      ctx.strokeStyle = `rgba(${rgb},${(0.04 + rand() * 0.07).toFixed(3)})`;
-      if (!lowEnd) ctx.shadowColor = `rgba(${rgb},0.2)`;
-      ctx.lineWidth = (8 + rand() * 14) * scale;
+      const xBase = side === -1 ? w * 0.18 + k * 7 * scale : w * 0.82 - k * 7 * scale;
+      const yTop = h * 0.2;
+      const yBot = h * 0.84;
+      const grad = ctx.createLinearGradient(xBase, yBot, xBase, yTop);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(0.28, `rgba(${rgb},${(0.06 + rand() * 0.08).toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(${midRgb},${(0.05 + rand() * 0.06).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = (1.4 + rand() * 2.6) * scale;
       ctx.beginPath();
-      const yStep = lowEnd ? 24 : 18;
-      for (let y = h + 10; y >= h * 0.22; y -= yStep) {
-        const wave = Math.sin((y / scale) * 0.022 + k * 0.55) * (12 + rand() * 16) * scale;
-        const pull = (1 - y / h) * 22 * scale;
-        const x = xBase + wave + side * -pull * 0.3;
-        if (y === h + 10) ctx.moveTo(x, y);
+      const yStep = lowEnd ? 20 : 14;
+      for (let y = yBot; y >= yTop; y -= yStep) {
+        const v = (y - yTop) / Math.max(1, yBot - yTop);
+        const wave = Math.sin(v * Math.PI * 2 + k * 0.65) * (10 + rand() * 14) * scale;
+        const x = xBase + wave - side * (1 - v) * 24 * scale;
+        if (y === yBot) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
@@ -1559,7 +1556,7 @@ export function createFluidSwirlMuralCanvas(
   }
   ctx.restore();
 
-  featherCanvasBorders(ctx, w, h, 0.16);
+  featherCanvasBorders(ctx, w, h, 0.24);
   return c;
 }
 
@@ -1651,23 +1648,29 @@ export function createRightAngledBandsCanvas(): HTMLCanvasElement {
   ctx.save();
   ctx.translate(w * 0.5, h * 0.5);
   ctx.rotate(0.42);
-  const bands: Array<[number, number, string]> = [
-    [-68, 24, "rgba(74,98,118,0.4)"],
-    [-16, 18, "rgba(130,185,205,0.32)"],
-    [32, 28, "rgba(38,48,58,0.44)"],
+  ctx.lineCap = "round";
+  const streaks: Array<[number, number, string, string]> = [
+    [-54, 3.2, "36,204,218", "0.24"],
+    [-34, 2.0, "212,56,136", "0.18"],
+    [-12, 4.0, "130,185,205", "0.22"],
+    [16, 2.4, "228,142,68", "0.16"],
+    [40, 3.0, "36,204,218", "0.20"],
   ];
-  for (const [y, bh, fill] of bands) {
-    ctx.fillStyle = fill;
-    ctx.fillRect(-340, y, 680, bh);
+  for (const [y, lw, rgb, alpha] of streaks) {
+    const grad = ctx.createLinearGradient(-160, y, 160, y);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(0.28, `rgba(${rgb},${alpha})`);
+    grad.addColorStop(0.72, `rgba(${rgb},${alpha})`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(-160, y);
+    ctx.quadraticCurveTo(0, y + (y < 0 ? -12 : 12), 160, y);
+    ctx.stroke();
   }
   ctx.restore();
-  const glow = ctx.createRadialGradient(w * 0.65, h * 0.78, 20, w * 0.65, h * 0.78, 220);
-  glow.addColorStop(0, "rgba(212,56,136,0.22)");
-  glow.addColorStop(0.55, "rgba(36,204,218,0.14)");
-  glow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, w, h);
-  featherCanvasBorders(ctx, w, h, 0.18);
+  featherCanvasBorders(ctx, w, h, 0.26);
   return c;
 }
 

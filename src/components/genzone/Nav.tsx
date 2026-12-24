@@ -17,6 +17,7 @@ export function Nav() {
   const [active, setActive] = useState("home");
   const [logoError, setLogoError] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
+  const [isUltraNarrow, setIsUltraNarrow] = useState(false);
 
   const config = useSiteConfig();
   const siteId = (config["site_identity"] as any) ?? {};
@@ -25,7 +26,11 @@ export function Nav() {
   const showLogo = !!logoUrl && !logoError;
 
   useEffect(() => {
-    const updateSize = () => setIsCompact(window.innerWidth < 768);
+    const updateSize = () => {
+      const w = window.innerWidth;
+      setIsCompact(w < 768);
+      setIsUltraNarrow(w < 375);
+    };
     updateSize();
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
@@ -58,10 +63,12 @@ export function Nav() {
       if (el) obs.observe(el);
     });
     window.addEventListener("scroll", syncSpy, { passive: true });
+    window.addEventListener("gz:emerge-change", syncSpy);
     syncSpy();
     return () => {
       obs.disconnect();
       window.removeEventListener("scroll", syncSpy);
+      window.removeEventListener("gz:emerge-change", syncSpy);
     };
   }, []);
 
@@ -89,33 +96,55 @@ export function Nav() {
       <a
         href="#home"
         onClick={(e) => scrollToSection(e, "home")}
-        className="fixed left-3 top-3 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/20 shadow-lg md:h-12 md:w-12 md:left-8 md:top-5"
+        style={
+          isCompact
+            ? {
+                left: "max(12px, env(safe-area-inset-left, 0px))",
+                top: "calc(env(safe-area-inset-top, 0px) + 12px)",
+              }
+            : undefined
+        }
+        className="fixed left-3 top-3 z-50 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/80 border border-white/20 shadow-lg md:bg-black/60 md:backdrop-blur-md md:h-12 md:w-12 md:left-8 md:top-5"
         aria-label={`${clubName} home`}
       >
         {showLogo ? (
           <img
             src={logoUrl!}
             alt={clubName}
-            className="h-8 w-8 rounded-full object-cover mix-blend-screen transition-transform hover:scale-110 sm:h-9 sm:w-9 md:h-10 md:w-10"
+            className="h-8 w-8 shrink-0 rounded-full object-cover transition-transform hover:scale-110 md:mix-blend-screen sm:h-9 sm:w-9 md:h-10 md:w-10"
             onError={() => setLogoError(true)}
           />
         ) : (
-          <span className="inline-block font-display text-base font-black tracking-widest text-white transition-opacity hover:opacity-80 sm:text-xl">
-            GEN<span className="text-cyan">ZONE</span>
-          </span>
+          <img
+            src="/favicon.png"
+            alt={clubName}
+            className="h-8 w-8 shrink-0 rounded-full object-cover transition-transform hover:scale-110 sm:h-9 sm:w-9 md:h-10 md:w-10"
+          />
         )}
       </a>
 
       {/* Top-center Apple-style Dock navigation (desktop + mobile) */}
       <nav
         aria-label="Primary navigation"
-        className="fixed left-1/2 top-2.5 z-50 -translate-x-1/2 md:top-4"
+        style={
+          isCompact
+            ? {
+                top: "calc(env(safe-area-inset-top, 0px) + 10px)",
+                right: isUltraNarrow ? "max(12px, env(safe-area-inset-right, 0px))" : undefined,
+                left: isUltraNarrow ? "auto" : "50%",
+                maxWidth: "calc(100% - 68px)",
+              }
+            : undefined
+        }
+        className={`fixed top-2.5 z-50 box-border md:left-1/2 md:top-4 md:max-w-none md:-translate-x-1/2 ${
+          isUltraNarrow ? "translate-x-0" : "left-1/2 -translate-x-1/2"
+        }`}
       >
         <Dock
           position="top"
-          panelHeight={isCompact ? 46 : 58}
-          baseSize={isCompact ? 32 : 40}
-          magnification={isCompact ? 44 : 64}
+          panelHeight={isCompact ? (isUltraNarrow ? 42 : 46) : 58}
+          baseSize={isCompact ? (isUltraNarrow ? 28 : 32) : 40}
+          magnification={isCompact ? (isUltraNarrow ? 34 : 44) : 64}
           distance={isCompact ? 90 : 140}
           className="gap-1.5 rounded-2xl border border-white/15 bg-background/75 px-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl md:gap-2.5 md:px-3.5"
         >

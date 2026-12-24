@@ -20,7 +20,9 @@ import {
   createTrackSpotLightCanvas,
 } from "./corridorArt";
 import { SCENE1_AIR_DUST_ENABLED } from "../scene1/config";
+import { computeMobilePanelFrame } from "./timeline";
 import type { TunnelBridgeState } from "./tunnelBridge";
+import { buildStationWallCanvas, type StationWallData } from "./wallTextTexture";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -153,12 +155,12 @@ const WALL_FRAG = /* glsl */ `
       float lCyan = pool(d, 0.34, 0.16, ny, -0.25, 0.65);
       float lPink = pool(d, 0.62, 0.18, ny, -0.15, 0.68);
       float lFarGold = pool(d, 0.84, 0.16, ny, -0.2, 0.65);
-      light += GOLD * (lGold * 0.58 + lFarGold * 0.42) + CYAN * lCyan * 0.52 + MAGENTA * lPink * 0.48;
+      light += GOLD * (lGold * 0.24 + lFarGold * 0.18) + CYAN * lCyan * 0.22 + MAGENTA * lPink * 0.2;
     } else if (isRight > 0.5) {
       float rGold = pool(d, 0.16, 0.15, ny, -0.18, 0.65);
       float rCyan = pool(d, 0.46, 0.17, ny, -0.05, 0.65);
       float rPink = pool(d, 0.72, 0.17, ny, -0.12, 0.65);
-      light += CYAN * rCyan * 0.54 + MAGENTA * rPink * 0.5 + GOLD * rGold * 0.44;
+      light += CYAN * rCyan * 0.24 + MAGENTA * rPink * 0.22 + GOLD * rGold * 0.18;
     } else if (isCeil > 0.5) {
       light += GOLD * lamps * 0.34;
     }
@@ -365,6 +367,165 @@ const DECAL_FRAG = /* glsl */ `
   }
 `;
 
+// Dedicated additive-blended shader for wall light ribbons with guaranteed 4-edge alpha fade to zero
+const RIBBON_DECAL_FRAG = /* glsl */ `
+  precision highp float;
+
+  uniform sampler2D uTex;
+  uniform float uBrightness;
+  uniform float uTunnelAlpha;
+  uniform float uProgress;
+  uniform float uKeepLate;
+  uniform float uMobileFlat;
+  uniform float uMobileStationSide;
+  uniform float uMobileStationDepth;
+  uniform float uMobileCalmHold;
+
+  varying vec2 vUv;
+  varying float vDepth;
+  varying float vWorldDepth;
+  varying float vWallMode;
+
+  void main() {
+    float edgeFade =
+      smoothstep(0.0, 0.20, vUv.x) *
+      smoothstep(1.0, 0.80, vUv.x) *
+      smoothstep(0.0, 0.20, vUv.y) *
+      smoothstep(1.0, 0.80, vUv.y);
+    if (edgeFade < 0.004) discard;
+
+    vec4 tex = texture2D(uTex, vUv);
+    if (tex.a < 0.015) discard;
+
+    float dimStart = mix(0.78, 0.85, uKeepLate);
+    float dimFloor = mix(0.14, 0.35, uKeepLate);
+    float approachDim = mix(1.0, dimFloor, smoothstep(dimStart, 0.94, uProgress));
+    float farFog = 1.0 - smoothstep(0.92, 1.05, vDepth) * 0.14;
+
+    float decalCalm = 1.0;
+    if (uMobileFlat > 0.5 && uMobileCalmHold > 0.005) {
+      float onSide =
+        ((uMobileStationSide < -0.5 && vWallMode < 0.5) ||
+         (uMobileStationSide > 0.5 && vWallMode > 0.5 && vWallMode < 1.5)) ? 1.0 : 0.0;
+      if (onSide > 0.5) {
+        float distZ = abs(vWorldDepth - uMobileStationDepth);
+        float zone = 1.0 - smoothstep(0.05, 0.15, distZ);
+        decalCalm = mix(1.0, 0.38, zone * uMobileCalmHold);
+      }
+    }
+
+    float ribbonScale = 0.52 * uBrightness * decalCalm * approachDim * farFog * edgeFade * uTunnelAlpha;
+    vec3 col = tex.rgb * tex.a * ribbonScale;
+    if (dot(col, vec3(1.0)) < 0.003) discard;
+    gl_FragColor = vec4(col, 0.0);
+  }
+`;
+
+const ENGRAVED_TEXT_VERT = /* glsl */ `
+  precision highp float;
+
+  attribute vec3 position;
+  attribute vec2 uv;
+
+  uniform mat4 modelViewMatrix;
+  uniform mat4 projectionMatrix;
+  uniform float uWallSide; // -1 left, +1 right
+  uniform float uHalfW;
+  uniform float uHalfH;
+  uniform float uLength;
+  uniform float uDepthFrac;
+  uniform float uCenterY;
+  uniform float uSizeW;
+  uniform float uSizeH;
+
+  varying vec2 vUv;
+  varying float vWorldDepth;
+  varying float vNy;
+
+  void main() {
+    vUv = uv;
+    float w = uSizeW * uHalfH;
+    float h = uSizeH * uHalfH;
+    float zBase = -uDepthFrac * uLength;
+    float zOff = uWallSide < 0.0 ? position.x * -w : position.x * w;
+    float xPos = uWallSide < 0.0 ? -uHalfW + 2.5 : uHalfW - 2.5;
+    vec3 wp = vec3(xPos, uCenterY * uHalfH + position.y * h, zBase + zOff);
+    vWorldDepth = -wp.z / max(1.0, uLength);
+    vNy = clamp(wp.y / max(1.0, uHalfH), -1.0, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
+  }
+`;
+
+const ENGRAVED_TEXT_FRAG = /* glsl */ `
+  precision highp float;
+
+  uniform sampler2D uTex;
+  uniform sampler2D uWallTex;
+  uniform float uTunnelAlpha;
+  uniform float uProgress;
+  uniform float uLowDetail;
+
+  varying vec2 vUv;
+  varying float vWorldDepth;
+  varying float vNy;
+
+  float ribbonPool(float d, float d0, float sd, float y, float y0, float sy) {
+    float dz = (d - d0) / sd;
+    float dy = (y - y0) / sy;
+    return exp(-(dz * dz + dy * dy));
+  }
+
+  void main() {
+    vec4 tex = texture2D(uTex, vUv);
+    float hC = tex.a;
+    if (hC < 0.02) discard;
+
+    vec2 texel = vec2(1.4 / 860.0, 1.4 / 1660.0);
+    float bevel = 0.0;
+    float innerRim = 0.0;
+
+    if (uLowDetail < 0.5) {
+      float hL = texture2D(uTex, vUv - vec2(texel.x, 0.0)).a;
+      float hR = texture2D(uTex, vUv + vec2(texel.x, 0.0)).a;
+      float hU = texture2D(uTex, vUv + vec2(0.0, texel.y)).a;
+      float hD = texture2D(uTex, vUv - vec2(0.0, texel.y)).a;
+      vec2 grad = vec2(hL - hR, hD - hU);
+      bevel = clamp(dot(grad, vec2(0.707, 0.707)) * 1.45, -1.0, 1.0);
+      innerRim = smoothstep(0.18, 0.55, hC) * (1.0 - smoothstep(0.55, 0.92, hC));
+    } else {
+      float hOff = texture2D(uTex, vUv - texel).a;
+      bevel = clamp((hC - hOff) * 1.25, -1.0, 1.0);
+    }
+
+    vec3 wallGrain = texture2D(uWallTex, vec2(vWorldDepth * 8.0, (vNy * 0.5 + 0.5) * 1.5)).rgb;
+    float grainMul = mix(0.86, 1.14, clamp(dot(wallGrain, vec3(0.333)) * 2.2, 0.0, 1.0));
+
+    float grooveAO = mix(1.0, 0.80, smoothstep(0.35, 0.92, hC));
+    vec3 tint = tex.rgb * grainMul * grooveAO;
+
+    float maxC = max(tex.r, max(tex.g, tex.b));
+    float minC = min(tex.r, min(tex.g, tex.b));
+    float sat = maxC - minC;
+    tint += tex.rgb * sat * 0.16;
+
+    vec3 GOLD = vec3(1.0, 0.72, 0.38);
+    vec3 CYAN = vec3(0.12, 0.84, 0.92);
+    vec3 MAGENTA = vec3(0.86, 0.22, 0.56);
+    float rGold = ribbonPool(vWorldDepth, 0.14, 0.16, vNy, -0.15, 0.65);
+    float rCyan = ribbonPool(vWorldDepth, 0.38, 0.18, vNy, -0.1, 0.65);
+    float rPink = ribbonPool(vWorldDepth, 0.62, 0.18, vNy, -0.12, 0.65);
+    vec3 ribbonWash = (GOLD * rGold + CYAN * rCyan + MAGENTA * rPink) * 0.12;
+
+    vec3 lit = tint + ribbonWash;
+    lit *= (1.0 + max(0.0, bevel) * 0.22 - max(0.0, -bevel) * 0.28 - innerRim * 0.22);
+
+    float approachDim = 1.0 - smoothstep(0.84, 0.93, uProgress);
+    float a = clamp(hC * uTunnelAlpha * approachDim, 0.0, 1.0);
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(lit * a, a);
+  }
+`;
+
 const DUST_VERT = /* glsl */ `
   precision highp float;
 
@@ -446,6 +607,31 @@ function makeTexture(
     minFilter: lowEnd ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR,
     magFilter: gl.LINEAR,
     generateMipmaps: !lowEnd,
+    premultiplyAlpha: false,
+  });
+}
+
+function makeWallTextTexture(gl: OGLRenderingContext, canvas: HTMLCanvasElement): Texture {
+  let maxAniso = 4;
+  try {
+    const ext =
+      gl.getExtension("EXT_texture_filter_anisotropic") ||
+      gl.getExtension("WEBKIT_EXT_TEXTURE_FILTER_ANISOTROPIC");
+    if (ext) {
+      const cap = Number(gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4);
+      maxAniso = Math.min(8, Math.max(4, cap));
+    }
+  } catch {
+    maxAniso = 4;
+  }
+  return new Texture(gl, {
+    image: canvas,
+    wrapS: gl.CLAMP_TO_EDGE,
+    wrapT: gl.CLAMP_TO_EDGE,
+    minFilter: gl.LINEAR_MIPMAP_LINEAR,
+    magFilter: gl.LINEAR,
+    generateMipmaps: true,
+    anisotropy: maxAniso,
     premultiplyAlpha: false,
   });
 }
@@ -778,15 +964,49 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
   });
   sharedDecalProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-  const decalItems: Array<{ mesh: Mesh; prop: PropPlacement; keepLate: boolean }> = [];
+  const ribbonDecalProgram = new Program(gl, {
+    vertex: DECAL_VERT,
+    fragment: RIBBON_DECAL_FRAG,
+    uniforms: {
+      uTex: { value: fluidGoldLeftTex },
+      uWallMode: { value: 0 },
+      uHalfW: { value: 640 },
+      uHalfH: { value: 380 },
+      uLength: { value: 4600 },
+      uDepthFrac: { value: 0.5 },
+      uCenterX: { value: 0 },
+      uCenterY: { value: 0 },
+      uSizeW: { value: 1 },
+      uSizeH: { value: 1 },
+      uInsetPx: { value: 4 },
+      uBrightness: { value: 0.9 },
+      uTunnelAlpha: { value: 0 },
+      uProgress: { value: 0 },
+      uKeepLate: { value: 0 },
+      uMobileFlat: { value: 0 },
+      uMobileStationSide: { value: 0 },
+      uMobileStationDepth: { value: 0.085 },
+      uMobileCalmHold: { value: 0 },
+    },
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    cullFace: false,
+  });
+  ribbonDecalProgram.setBlendFunc(gl.ONE, gl.ONE);
+
+  const decalItems: Array<{ mesh: Mesh; prop: PropPlacement; keepLate: boolean; isRibbon: boolean }> = [];
   for (const prop of props) {
     // Omit translucent overhead spotlight cone quads on mobile/low-end so no horizontal halo bars ghost the ceiling
     if (lowEnd && prop.tex === spotTex) continue;
-    const mesh = new Mesh(gl, { geometry: quadGeo, program: sharedDecalProgram });
+    const isRibbon =
+      prop.tex === fluidGoldLeftTex || prop.tex === fluidPinkRightTex || prop.tex === rightBandsTex;
+    const prog = isRibbon ? ribbonDecalProgram : sharedDecalProgram;
+    const mesh = new Mesh(gl, { geometry: quadGeo, program: prog });
     mesh.frustumCulled = false;
-    mesh.renderOrder = prop.order ?? 3;
+    mesh.renderOrder = isRibbon ? 2 : (prop.order ?? 3);
     mesh.onBeforeRender(() => {
-      const u = sharedDecalProgram.uniforms;
+      const u = prog.uniforms;
       u["uTex"]!.value = prop.tex;
       u["uWallMode"]!.value = prop.wallMode;
       u["uDepthFrac"]!.value = prop.depthFrac;
@@ -795,15 +1015,120 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       u["uSizeW"]!.value = prop.sizeW;
       u["uSizeH"]!.value = prop.sizeH;
       u["uInsetPx"]!.value = prop.insetPx ?? 10;
-      u["uEmissive"]!.value = prop.emissive ?? 0;
+      if (u["uEmissive"]) u["uEmissive"]!.value = prop.emissive ?? 0;
       u["uBrightness"]!.value = prop.brightness ?? 0.9;
       u["uKeepLate"]!.value = prop.keepLate ?? 0;
     });
     mesh.setParent(scene);
-    decalItems.push({ mesh, prop, keepLate: (prop.keepLate ?? 0) > 0.5 });
+    decalItems.push({ mesh, prop, keepLate: (prop.keepLate ?? 0) > 0.5, isRibbon });
   }
 
   let lowDetailMode = false;
+
+  // Mobile V3 Engraved Wall Text Program + 3-texture LRU cache (never blocks raw scroll)
+  const placeholderCanvas = document.createElement("canvas");
+  placeholderCanvas.width = 4;
+  placeholderCanvas.height = 4;
+  const placeholderTextTex = makeTexture(gl, placeholderCanvas, false, true);
+  textures.push(placeholderTextTex);
+
+  const engravedTextProgram = new Program(gl, {
+    vertex: ENGRAVED_TEXT_VERT,
+    fragment: ENGRAVED_TEXT_FRAG,
+    uniforms: {
+      uTex: { value: placeholderTextTex },
+      uWallTex: { value: wallTex },
+      uWallSide: { value: -1 },
+      uHalfW: { value: 640 },
+      uHalfH: { value: 380 },
+      uLength: { value: 4600 },
+      uDepthFrac: { value: 0.14 },
+      uCenterY: { value: -0.04 },
+      uSizeW: { value: 1.4 },
+      uSizeH: { value: 1.6 },
+      uTunnelAlpha: { value: 0 },
+      uProgress: { value: 0 },
+      uLowDetail: { value: 0 },
+    },
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    cullFace: false,
+  });
+  engravedTextProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  const MAX_RESIDENT_TEXT_TEX = 3;
+  const textTexCache = new Map<string, { tex: Texture; hash: string; lastUsed: number }>();
+  const buildingKeys = new Set<string>();
+  let lruTick = 0;
+
+  const evictOldestTextTex = (keepKeys: Set<string>) => {
+    while (textTexCache.size > MAX_RESIDENT_TEXT_TEX) {
+      let oldestKey: string | null = null;
+      let oldestTick = Infinity;
+      for (const [k, entry] of textTexCache.entries()) {
+        if (!keepKeys.has(k) && entry.lastUsed < oldestTick) {
+          oldestTick = entry.lastUsed;
+          oldestKey = k;
+        }
+      }
+      if (!oldestKey) {
+        for (const [k, entry] of textTexCache.entries()) {
+          if (entry.lastUsed < oldestTick) {
+            oldestTick = entry.lastUsed;
+            oldestKey = k;
+          }
+        }
+      }
+      if (!oldestKey) break;
+      const victim = textTexCache.get(oldestKey);
+      textTexCache.delete(oldestKey);
+      if (victim?.tex.texture) {
+        gl.deleteTexture(victim.tex.texture);
+      }
+    }
+  };
+
+  const ensureStationTexture = (station: StationWallData, keepKeys: Set<string>) => {
+    const existing = textTexCache.get(station.key);
+    if (existing && existing.hash === station.hash) {
+      existing.lastUsed = ++lruTick;
+      return existing.tex;
+    }
+    if (buildingKeys.has(station.key)) return existing?.tex ?? null;
+    buildingKeys.add(station.key);
+    const schedule = (fn: () => void) => {
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(fn, { timeout: 120 });
+      } else {
+        setTimeout(fn, 0);
+      }
+    };
+    schedule(() => {
+      buildStationWallCanvas(station)
+        .then((canvas) => {
+          buildingKeys.delete(station.key);
+          const prev = textTexCache.get(station.key);
+          if (prev?.tex.texture) gl.deleteTexture(prev.tex.texture);
+          const tex = makeWallTextTexture(gl, canvas);
+          textTexCache.set(station.key, { tex, hash: station.hash, lastUsed: ++lruTick });
+          evictOldestTextTex(keepKeys);
+        })
+        .catch(() => {
+          buildingKeys.delete(station.key);
+        });
+    });
+    return existing?.tex ?? null;
+  };
+
+  const stationTextMeshes: Array<{ idx: number; mesh: Mesh }> = [0, 1, 2, 3].map((idx) => {
+    const mesh = new Mesh(gl, { geometry: quadGeo, program: engravedTextProgram });
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
+    mesh.visible = false;
+    mesh.setParent(scene);
+    return { idx, mesh };
+  });
 
   let dustProgram: Program | null = null;
   if (SCENE1_AIR_DUST_ENABLED) {
@@ -862,7 +1187,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       wallProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
       wallProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
       wallProgram.uniforms["uLength"]!.value = state.L;
-      wallProgram.uniforms["uZStart"]!.value = state.mobileFlat ? Math.max(state.P * 0.72, 460) : state.P * 0.45;
+      wallProgram.uniforms["uZStart"]!.value = Math.max(state.P * 1.35, 900);
       wallProgram.uniforms["uTime"]!.value = tSec;
       wallProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
       wallProgram.uniforms["uProgress"]!.value = state.p;
@@ -888,15 +1213,29 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
       sharedDecalProgram.uniforms["uMobileStationSide"]!.value = state.mobileStationSide;
       sharedDecalProgram.uniforms["uMobileStationDepth"]!.value = state.mobileStationDepth;
       sharedDecalProgram.uniforms["uMobileCalmHold"]!.value = state.mobileCalmHold;
+
+      ribbonDecalProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
+      ribbonDecalProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
+      ribbonDecalProgram.uniforms["uLength"]!.value = state.L;
+      ribbonDecalProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
+      ribbonDecalProgram.uniforms["uProgress"]!.value = state.p;
+      ribbonDecalProgram.uniforms["uMobileFlat"]!.value = state.mobileFlat ? 1 : 0;
+      ribbonDecalProgram.uniforms["uMobileStationSide"]!.value = state.mobileStationSide;
+      ribbonDecalProgram.uniforms["uMobileStationDepth"]!.value = state.mobileStationDepth;
+      ribbonDecalProgram.uniforms["uMobileCalmHold"]!.value = state.mobileCalmHold;
       const hideBeamsForSideWall = state.mobileFlat && Math.abs(state.yaw) > 76 && state.mobileCalmHold > 0.96;
       beamMesh.visible = !hideBeamsForSideWall;
 
-      const facingSideWall = state.mobileFlat && Math.abs(state.yaw) > 76;
+      const facingSideWall = state.mobileFlat && Math.abs(state.yaw) > 14;
       const targetWallMode = state.yaw < 0 ? 0 : 1;
       for (const item of decalItems) {
         const pr = item.prop;
         if (!state.mobileFlat) {
           item.mesh.visible = true;
+          continue;
+        }
+        if (pr.tex === heroGalleryTex) {
+          item.mesh.visible = false;
           continue;
         }
         // Side-wall frustum & calm-hold decal culling eliminates full-screen software WebGL overdraw on mobile
@@ -906,8 +1245,7 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
             continue;
           }
           const nearStation = Math.abs(pr.depthFrac - state.mobileStationDepth);
-          // Hide text-bearing gallery posters ("TURNING TRENDS INTO GENZONE" / globe) near mobile stations so DOM text never clashes, while keeping colorful fluid aurora murals visible
-          if ((pr.tex === heroGalleryTex || pr.tex === globeTex) && nearStation < 0.14) {
+          if (pr.tex === globeTex && nearStation < 0.14) {
             item.mesh.visible = false;
             continue;
           }
@@ -929,17 +1267,86 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
         dustProgram.uniforms["uProgress"]!.value = state.p;
       }
 
+      // Render engraved WebGL wall text planes in Mobile V3 mode (<= 3 resident textures)
+      if (state.mobileFlat && state.mobileStationsData.length > 0 && state.p < 0.92) {
+        const stations = state.mobileStationsData;
+        let activeIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < stations.length; i += 1) {
+          const d = Math.abs(stations[i]!.depthFrac - state.mobileStationDepth);
+          if (d < bestDist) {
+            bestDist = d;
+            activeIdx = i;
+          }
+        }
+        const keepKeys = new Set<string>();
+        for (const nIdx of [activeIdx - 1, activeIdx, activeIdx + 1]) {
+          const st = stations[nIdx];
+          if (st) keepKeys.add(st.key);
+        }
+
+        const panelFrame = computeMobilePanelFrame(
+          state.vw,
+          state.vh,
+          state.fovDeg,
+          state.P,
+          state.L,
+          state.roomHalfW,
+          state.roomHalfH,
+          34,
+        );
+
+        engravedTextProgram.uniforms["uHalfW"]!.value = state.roomHalfW;
+        engravedTextProgram.uniforms["uHalfH"]!.value = state.roomHalfH;
+        engravedTextProgram.uniforms["uLength"]!.value = state.L;
+        engravedTextProgram.uniforms["uTunnelAlpha"]!.value = tunnelAlpha;
+        engravedTextProgram.uniforms["uProgress"]!.value = state.p;
+        engravedTextProgram.uniforms["uLowDetail"]!.value = lowDetailMode ? 1 : 0;
+
+        for (const item of stationTextMeshes) {
+          const st = stations[item.idx];
+          if (!st || !keepKeys.has(st.key)) {
+            item.mesh.visible = false;
+            continue;
+          }
+          const tex = ensureStationTexture(st, keepKeys);
+          if (!tex) {
+            item.mesh.visible = false;
+            continue;
+          }
+          item.mesh.visible = true;
+          item.mesh.onBeforeRender(() => {
+            const u = engravedTextProgram.uniforms;
+            u["uTex"]!.value = tex;
+            u["uWallSide"]!.value = st.wallSide;
+            u["uDepthFrac"]!.value = st.depthFrac;
+            u["uCenterY"]!.value = panelFrame.panelCenterY;
+            u["uSizeW"]!.value = panelFrame.panelSizeW;
+            u["uSizeH"]!.value = panelFrame.panelSizeH;
+          });
+        }
+      } else {
+        for (const item of stationTextMeshes) {
+          item.mesh.visible = false;
+        }
+      }
+
       renderer.render({ scene, camera, clear: false });
     },
     setLowDetail(low: boolean) {
       lowDetailMode = low;
       wallProgram.uniforms["uLowDetail"]!.value = low ? 1 : 0;
+      engravedTextProgram.uniforms["uLowDetail"]!.value = low ? 1 : 0;
     },
     dispose() {
       geometries.forEach((g) => g.remove());
       textures.forEach((t) => {
         if (t.texture) gl.deleteTexture(t.texture);
       });
+      textTexCache.forEach((entry) => {
+        if (entry.tex.texture) gl.deleteTexture(entry.tex.texture);
+      });
+      textTexCache.clear();
     },
   };
 }

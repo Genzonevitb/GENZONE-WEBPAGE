@@ -1,4 +1,5 @@
 import { getTunnelMetrics } from "./timeline";
+import type { StationWallData } from "./wallTextTexture";
 
 export interface TunnelBridgeState {
   /** Whether the Scene 2 tunnel section is mounted and WebGL-enabled */
@@ -53,6 +54,8 @@ export interface TunnelBridgeState {
   heroVisible: boolean;
   /** Latest hero canvas opacity so fixed canvas hides completely once scrolled into Events */
   heroProgress: number;
+  /** Mobile V3 station wall text data for WebGL engraved wall textures */
+  mobileStationsData: StationWallData[];
 }
 
 const defaultMetrics =
@@ -94,6 +97,7 @@ export const tunnelBridge: { state: TunnelBridgeState } = {
     onMobileFrame: null,
     heroVisible: true,
     heroProgress: 0,
+    mobileStationsData: [],
   },
 };
 

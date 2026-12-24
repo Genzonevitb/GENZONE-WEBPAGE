@@ -29,21 +29,26 @@ import {
   GRAFFITI_WINDOWS,
   KEYS,
   MOBILE_CARD_WINDOWS,
+  MOBILE_STATIONS,
   PITCH,
   STATION,
   TRAVEL,
+  TUNNEL_MOBILE_V3,
   WALL_PLACEMENTS,
   YAW,
   getTunnelMetrics,
   getWallBayGeometries,
   interpolateKeyframes,
+  resolveTunnelMode,
   sampleMobileCamera,
+  type TunnelRouteMode,
   type TunnelStationKey,
   type WallBayGeometry,
   type WallGraffitiPlacement,
 } from "./timeline";
 import { resetTunnelBridge, tunnelBridge } from "./tunnelBridge";
 import { useTunnelCamera } from "./useTunnelCamera";
+import type { StationWallData } from "./wallTextTexture";
 import "./scene2.css";
 import "./tunnel.css";
 
@@ -911,6 +916,49 @@ function MobileTunnelStage({
     })),
   });
 
+  // Synchronize mobile V3 WebGL station wall textures whenever content updates
+  useEffect(() => {
+    const wallAccentKeys: ReadonlyArray<WallGraffitiPlacement["accent"]> = ["pink", "amber", "cyan", "lime"];
+    const stationItems: StationWallData[] = primaryCards.slice(0, 4).map((card, idx) => {
+      const themeKey = wallAccentKeys[idx % wallAccentKeys.length]!;
+      const theme = BAY_ACCENTS[themeKey];
+      const bayMessages = idx < 3 ? (messages[idx] ? [messages[idx]!] : []) : messages.slice(3);
+      const bayExtras = idx === 3 ? extraCards : [];
+      const stMeta = MOBILE_STATIONS[idx]!;
+      const mappedMsgs = bayMessages.map((msg) => ({
+        id: msg.id,
+        heading: msg.heading,
+        message: msg.message,
+        personName: msg.person_name,
+        personRole: msg.person_role,
+        accentHex: MSG_ACCENT_HEX_MOBILE[msg.accent] ?? theme.mobileHex,
+      }));
+      const mappedExtras = bayExtras.map((extra, eIdx) => ({
+        id: extra.id,
+        eyebrow: formatPillarLabel(extra, 4 + eIdx),
+        body: extra.body,
+      }));
+      const hash = JSON.stringify([card.number, card.title, card.teaser, card.body, mappedExtras, mappedMsgs]);
+      return {
+        key: stMeta.key as StationWallData["key"],
+        wallSide: (stMeta.wallSide === 1 ? 1 : -1) as -1 | 1,
+        depthFrac: stMeta.depthFrac,
+        eyebrow: formatPillarLabel(card, idx),
+        title: card.title,
+        teaser: card.teaser,
+        body: card.body,
+        accentHex: theme.mobileHex,
+        extras: mappedExtras,
+        messages: mappedMsgs,
+        hash,
+      };
+    });
+    tunnelBridge.state.mobileStationsData = stationItems;
+    return () => {
+      tunnelBridge.state.mobileStationsData = [];
+    };
+  }, [primaryCards, extraCards, messages]);
+
   // Update shared WebGL station corridor metrics (straight-on walls during active station hold)
   useEffect(() => {
     const tb = tunnelBridge.state;
@@ -988,14 +1036,14 @@ function MobileTunnelStage({
       if (rt.emergeActive !== nextAct) {
         rt.emergeActive = nextAct;
         el.dataset["emergeActive"] = nextAct ? "true" : "false";
-        window.dispatchEvent(new Event("scroll"));
+        window.dispatchEvent(new Event("gz:emerge-change"));
       }
 
       let nextStationIdx = 0;
-      if (pSmooth >= 0.84) nextStationIdx = 4;
-      else if (pSmooth >= 0.67) nextStationIdx = 3;
-      else if (pSmooth >= 0.46) nextStationIdx = 2;
-      else if (pSmooth >= 0.25) nextStationIdx = 1;
+      if (pSmooth >= 0.855) nextStationIdx = 4;
+      else if (pSmooth >= 0.655) nextStationIdx = 3;
+      else if (pSmooth >= 0.425) nextStationIdx = 2;
+      else if (pSmooth >= 0.195) nextStationIdx = 1;
       if (rt.stationIdx !== nextStationIdx) {
         rt.stationIdx = nextStationIdx;
         dotRefs.current.forEach((dot, idx) => {
@@ -1223,16 +1271,18 @@ function MobileTunnelStage({
 
     const measureSection = (force = false) => {
       const nextW = document.documentElement.clientWidth || window.innerWidth || 390;
-      const nextH = window.innerHeight || 844;
+      const rawH = window.innerHeight || 844;
       const c = layoutCacheRef.current;
-      if (!force && c.lastW > 0 && Math.abs(nextW - c.lastW) < 4 && Math.abs(nextH - c.lastH) < c.lastH * 0.16) {
+      // Ignore mobile URL-bar height-only changes (< 120px) so camera & maxScroll never jolt
+      if (!force && c.lastW > 0 && Math.abs(nextW - c.lastW) <= 2 && Math.abs(rawH - c.lastH) < 120) {
         return;
       }
+      const stableH = force || Math.abs(nextW - c.lastW) > 2 ? rawH : Math.max(c.lastH, rawH);
       const rect = el.getBoundingClientRect();
       c.top = rect.top + window.scrollY;
-      c.maxScroll = Math.max(1, el.offsetHeight - nextH);
+      c.maxScroll = Math.max(1, el.offsetHeight - stableH);
       c.lastW = nextW;
-      c.lastH = nextH;
+      c.lastH = stableH;
     };
 
     const syncFromScroll = () => {
@@ -1255,7 +1305,15 @@ function MobileTunnelStage({
         resizeTimer = null;
         measureSection(false);
         syncFromScroll();
-      }, 140);
+      }, 150);
+    };
+    const onOrientation = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resizeTimer = null;
+        measureSection(true);
+        syncFromScroll();
+      }, 150);
     };
 
     measureSection(true);
@@ -1264,9 +1322,11 @@ function MobileTunnelStage({
 
     window.addEventListener("scroll", syncFromScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("orientationchange", onOrientation, { passive: true });
     return () => {
       window.removeEventListener("scroll", syncFromScroll);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onOrientation);
       if (resizeTimer) clearTimeout(resizeTimer);
     };
   }, [applyMobileFrame, sectionRef]);
@@ -1324,7 +1384,7 @@ function MobileTunnelStage({
       {/* Pinned mobile 2D overlay stage: ZERO CSS 3D tilt/perspective, corridor dollies cleanly behind */}
       <div
         ref={stageRef}
-        className="s2-mobile-stage sticky top-0 h-[100svh] w-full overflow-hidden"
+        className="s2-mobile-stage sticky top-0 h-[100dvh] w-full overflow-hidden"
         style={{ contain: "strict" } as CSSProperties}
       >
         {/* TV Studio Backdrop (fades in at 0.78 -> 0.93) */}
@@ -1347,8 +1407,12 @@ function MobileTunnelStage({
           <div className="s2-tv-top-fade" />
         </div>
 
-        {/* Safe inset area clearing top Nav (+12px) and right station dots (>=42px) */}
-        <div className="s2-mobile-hud-safe pointer-events-none">
+        {/* Safe inset area clearing top Nav (+12px) and right station dots (>=42px). Hidden in V3 (text is engraved in WebGL wall!) */}
+        <div
+          className="s2-mobile-hud-safe pointer-events-none"
+          style={TUNNEL_MOBILE_V3 ? { display: "none" } : undefined}
+          aria-hidden={TUNNEL_MOBILE_V3 ? true : undefined}
+        >
           {/* SLOTS 0..3: Engraved Wall Pillars + Paired Panel Messages (tea intro removed on mobile) */}
           {primaryCards.map((card, idx) => {
             const themeKey = accentKeys[idx % accentKeys.length]!;
@@ -1474,8 +1538,10 @@ function MobileTunnelStage({
               </div>
             );
           })}
+        </div>
 
-          {/* REAL Retro TV centered inside safe zone clearing navbar & right dots */}
+        {/* REAL Retro TV centered inside its own visible safe-zone layer (remains active even when .s2-mobile-hud-safe is hidden in V3) */}
+        <div className="s2-mobile-tv-layer pointer-events-none">
           <div
             ref={tvAnchorRef}
             data-tunnel-tv-anchor="true"
@@ -1653,7 +1719,7 @@ function DesktopTunnelStage({
       const nextAct = latest >= 0.08 ? "true" : "false";
       if (sectionRef.current.dataset["emergeActive"] !== nextAct) {
         sectionRef.current.dataset["emergeActive"] = nextAct;
-        window.dispatchEvent(new Event("scroll"));
+        window.dispatchEvent(new Event("gz:emerge-change"));
       }
     }
 
@@ -1732,7 +1798,7 @@ function DesktopTunnelStage({
 
       {/* Pinned CSS-3D viewport sharing exact perspective P with WebGL tunnel camera */}
       <div
-        className="sticky top-0 h-[100svh] w-full overflow-hidden"
+        className="sticky top-0 h-[100dvh] w-full overflow-hidden"
         style={{
           perspective: `${metrics.P.toFixed(1)}px`,
           perspectiveOrigin: "50% 50%",
@@ -1876,6 +1942,8 @@ export function TunnelStage() {
   const [clientReady, setClientReady] = useState(false);
   const [webglOk, setWebglOk] = useState(true);
   const [viewport, setViewport] = useState({ vw: 1440, vh: 900, coarsePointer: false });
+  const [routeMode, setRouteMode] = useState<TunnelRouteMode>("desktop");
+  const routeModeRef = useRef<TunnelRouteMode>("desktop");
 
   // TV hardware control states (real RetroTVFrame)
   const rawHeading = siteConfig["scene2_tv_heading"];
@@ -1916,23 +1984,50 @@ export function TunnelStage() {
   useEffect(() => {
     setClientReady(true);
     setWebglOk(checkWebGL2Support());
-    const syncViewport = () => {
+    const syncViewport = (force = false) => {
       const next = getStageViewportSize();
-      setViewport((prev) =>
-        prev.vw === next.vw && prev.vh === next.vh && prev.coarsePointer === next.coarsePointer
-          ? prev
-          : next,
-      );
+      const nextMode = resolveTunnelMode(next.vw, next.coarsePointer, routeModeRef.current);
+      if (nextMode !== routeModeRef.current) {
+        routeModeRef.current = nextMode;
+        setRouteMode(nextMode);
+      }
+      if (next.coarsePointer) {
+        tunnelBridge.state.lowEnd = true;
+      }
+      setViewport((prev) => {
+        const isStableMobile = next.vw < 768 || next.coarsePointer;
+        if (
+          !force &&
+          isStableMobile &&
+          Math.abs(next.vw - prev.vw) <= 2 &&
+          Math.abs(next.vh - prev.vh) < 120 &&
+          prev.coarsePointer === next.coarsePointer
+        ) {
+          return prev;
+        }
+        const stableVh =
+          !force && isStableMobile && Math.abs(next.vw - prev.vw) <= 2 ? Math.max(prev.vh, next.vh) : next.vh;
+        if (prev.vw === next.vw && prev.vh === stableVh && prev.coarsePointer === next.coarsePointer) {
+          return prev;
+        }
+        return { vw: next.vw, vh: stableVh, coarsePointer: next.coarsePointer };
+      });
     };
-    syncViewport();
+    syncViewport(true);
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onResize = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(syncViewport, 100);
+      timer = setTimeout(() => syncViewport(false), 150);
+    };
+    const onOrientation = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => syncViewport(true), 150);
     };
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("orientationchange", onOrientation, { passive: true });
     return () => {
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onOrientation);
       if (timer) clearTimeout(timer);
     };
   }, []);
@@ -2090,5 +2185,5 @@ export function TunnelStage() {
     onNextMessage: handleNextMessage,
   };
 
-  return <DesktopTunnelStage {...stageProps} />;
+  return routeMode === "mobile-v3" ? <MobileTunnelStage {...stageProps} /> : <DesktopTunnelStage {...stageProps} />;
 }

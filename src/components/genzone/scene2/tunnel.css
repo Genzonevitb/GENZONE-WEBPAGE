@@ -12,20 +12,21 @@
 }
 
 .s2-tunnel-track {
-  height: 780svh;
+  height: 780dvh;
   margin-top: -304.8dvh;
+  overflow-x: clip;
 }
 
 @media (max-width: 767px) {
   .s2-tunnel-track {
-    height: 640svh;
+    height: 640dvh;
     margin-top: -253.6dvh;
   }
 }
 
 @media (min-width: 768px) and (max-aspect-ratio: 100/105) {
   .s2-tunnel-track {
-    height: 640svh;
+    height: 640dvh;
     margin-top: -304.8dvh;
   }
 }
@@ -524,9 +525,23 @@
   overflow-wrap: anywhere;
 }
 
+.s2-mobile-tv-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 74px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(46px, calc(env(safe-area-inset-right, 0px) + 36px));
+}
+
 .s2-mobile-tv-slot {
   position: relative;
-  width: min(100% - 24px, 560px);
+  width: min(100% - 16px, 560px);
   margin-inline: auto;
   display: flex;
   flex-direction: column;

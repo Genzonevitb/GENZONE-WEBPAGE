@@ -503,13 +503,13 @@ export function Scroll3D({
           />
         </motion.div>
       )}
-      {/* Single shared fixed WebGL2 canvas host using 100lvh so mobile URL bar toggles never resize/stretch canvas */}
+      {/* Single shared fixed WebGL2 canvas host using 100dvh to fill the viewport cleanly with zero white strip */}
       <div
         ref={sharedCanvasHostRef}
         id="gz-shared-webgl-host"
         data-scene1-canvas-host="true"
         aria-hidden="true"
-        className="scene1-canvas-host pointer-events-none fixed inset-x-0 top-0 z-[1] h-[100lvh] w-full"
+        className="scene1-canvas-host pointer-events-none fixed inset-x-0 top-0 z-[1] h-[100dvh] w-full overflow-hidden"
       />
       {children}
     </Scroll3DContext.Provider>

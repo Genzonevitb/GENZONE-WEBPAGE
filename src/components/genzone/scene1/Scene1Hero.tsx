@@ -16,8 +16,8 @@ const CELEBRATION_COOLDOWN_MS = 2000;
 const KEY_SEQUENCE_WINDOW_MS = 1200;
 const EGG_VISIT_STORAGE_KEY = "gz_easter_egg_visit_counts";
 const CACHED_LOGO_KEY = "gz_cached_logo_url";
-const SKIP_GRACE_MS = 600;
-const SCROLL_LOCK_MAX_MS = 3500;
+const SKIP_GRACE_MS = 120;
+const SCROLL_LOCK_MAX_MS = 1200;
 
 type IntroOverride = "always" | "slow" | "skip" | null;
 
@@ -284,25 +284,21 @@ export function Scene1Hero({
     if (skipInitialAssembly) {
       markScene1Ready();
     } else {
-      // Reset scroll to 0 and lock scroll during assembly (unlocked on complete or hard max safety cap)
+      // Never lock html/body overflow (locks break wheel/touch scroll & cause desktop scrollbar width shift)
       const prevRestoration = window.history.scrollRestoration;
-      const prevHtmlOverflow = document.documentElement.style.overflow;
-      const prevBodyOverflow = document.body.style.overflow;
       try {
         window.history.scrollRestoration = "manual";
       } catch {
         // ignore
       }
-      window.scrollTo({ top: 0, behavior: "instant" });
-      document.documentElement.style.overflow = "hidden";
-      document.body.style.overflow = "hidden";
+      if (window.scrollY <= 2) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
       document.documentElement.setAttribute("data-scene1", "assembling");
 
       const maxLockMs = override === "slow" ? assemblyDurationMs + 1000 : SCROLL_LOCK_MAX_MS;
       const unlock = () => {
         clearTimeout(lockTimer);
-        document.documentElement.style.overflow = prevHtmlOverflow;
-        document.body.style.overflow = prevBodyOverflow;
         try {
           window.history.scrollRestoration = prevRestoration;
         } catch {
@@ -421,13 +417,15 @@ export function Scene1Hero({
     }
   });
 
-  // Only trusted user input events, strictly after the 600ms grace period from t0, trigger fast-forward
+  // Only trusted user input events trigger fast-forward (wheel/touchmove immediately; click/key after brief grace)
   useEffect(() => {
     if (assembled || fallbackMode) return;
     const fastForward = (e: Event) => {
       if (!e.isTrusted) return;
-      if (t0Ref.current === 0 || performance.now() - t0Ref.current < SKIP_GRACE_MS) return;
+      const isScrollInput = e.type === "wheel" || e.type === "touchmove";
+      if (!isScrollInput && (t0Ref.current === 0 || performance.now() - t0Ref.current < SKIP_GRACE_MS)) return;
       skipRequestedRef.current = true;
+      markScene1Ready();
       engineRef.current?.skipAssembly();
     };
     window.addEventListener("pointerdown", fastForward, { passive: true });
@@ -440,7 +438,7 @@ export function Scene1Hero({
       window.removeEventListener("wheel", fastForward);
       window.removeEventListener("touchmove", fastForward);
     };
-  }, [assembled, fallbackMode]);
+  }, [assembled, fallbackMode, markScene1Ready]);
 
   // Desktop pointer repel (disabled while dragging inside the "G" gesture zone or scrolled past 0.06)
   useEffect(() => {
