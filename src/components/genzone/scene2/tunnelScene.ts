@@ -388,14 +388,14 @@ const RIBBON_DECAL_FRAG = /* glsl */ `
 
   void main() {
     float edgeFade =
-      smoothstep(0.0, 0.20, vUv.x) *
-      smoothstep(1.0, 0.80, vUv.x) *
-      smoothstep(0.0, 0.20, vUv.y) *
-      smoothstep(1.0, 0.80, vUv.y);
+      smoothstep(0.0, 0.14, vUv.x) *
+      smoothstep(1.0, 0.86, vUv.x) *
+      smoothstep(0.0, 0.14, vUv.y) *
+      smoothstep(1.0, 0.86, vUv.y);
     if (edgeFade < 0.004) discard;
 
     vec4 tex = texture2D(uTex, vUv);
-    if (tex.a < 0.015) discard;
+    if (tex.a < 0.01) discard;
 
     float dimStart = mix(0.78, 0.85, uKeepLate);
     float dimFloor = mix(0.14, 0.35, uKeepLate);
@@ -410,11 +410,11 @@ const RIBBON_DECAL_FRAG = /* glsl */ `
       if (onSide > 0.5) {
         float distZ = abs(vWorldDepth - uMobileStationDepth);
         float zone = 1.0 - smoothstep(0.05, 0.15, distZ);
-        decalCalm = mix(1.0, 0.38, zone * uMobileCalmHold);
+        decalCalm = mix(1.0, 0.42, zone * uMobileCalmHold);
       }
     }
 
-    float ribbonScale = 0.52 * uBrightness * decalCalm * approachDim * farFog * edgeFade * uTunnelAlpha;
+    float ribbonScale = 0.92 * uBrightness * decalCalm * approachDim * farFog * edgeFade * uTunnelAlpha;
     vec3 col = tex.rgb * tex.a * ribbonScale;
     if (dot(col, vec3(1.0)) < 0.003) discard;
     gl_FragColor = vec4(col, 0.0);

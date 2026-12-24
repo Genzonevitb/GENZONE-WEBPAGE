@@ -1479,11 +1479,26 @@ export function createFluidSwirlMuralCanvas(
   const [c, ctx] = makeCanvas(w, h);
 
   const isFlip = variant === "pink_cyan_gold";
-  const leftRgb = isFlip ? "214,62,138" : "228,142,68";
-  const rightRgb = isFlip ? "228,142,68" : "212,56,136";
-  const midRgb = "36,204,218";
+  const leftRgb = isFlip ? "226,56,148" : "234,142,64";
+  const rightRgb = isFlip ? "234,142,64" : "224,54,144";
+  const midRgb = "28,202,220";
+  const deepCyanRgb = "20,148,188";
 
-  // Thin flowing light streaks (zero wide radial blobs) feathering cleanly to zero before quad borders
+  // Helper to stroke smooth quadratic curves (no polygonal faceting on close-up)
+  const strokeSmoothWave = (pts: Array<[number, number]>) => {
+    if (pts.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0]![0], pts[0]![1]);
+    for (let j = 1; j < pts.length - 1; j += 1) {
+      const mx = (pts[j]![0] + pts[j + 1]![0]) * 0.5;
+      const my = (pts[j]![1] + pts[j + 1]![1]) * 0.5;
+      ctx.quadraticCurveTo(pts[j]![0], pts[j]![1], mx, my);
+    }
+    const last = pts[pts.length - 1]!;
+    ctx.lineTo(last[0], last[1]);
+    ctx.stroke();
+  };
+
   let seed = isFlip ? 4091 : 2029;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -1492,71 +1507,133 @@ export function createFluidSwirlMuralCanvas(
 
   ctx.save();
   ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   ctx.globalCompositeOperation = "lighter";
 
-  const strandCount = lowEnd ? 18 : 34;
+  // 1) Soft interior atmospheric aurora mist pools (strictly inside bounds so zero edge seams occur)
+  const pools: Array<[number, number, number, string, number]> = [
+    [w * 0.25, h * 0.60, w * 0.21, leftRgb, 0.24],
+    [w * 0.46, h * 0.68, w * 0.24, deepCyanRgb, 0.28],
+    [w * 0.56, h * 0.64, w * 0.22, midRgb, 0.22],
+    [w * 0.75, h * 0.58, w * 0.21, rightRgb, 0.25],
+    [w * 0.78, h * 0.34, w * 0.16, rightRgb, 0.14],
+    [w * 0.22, h * 0.36, w * 0.16, leftRgb, 0.14],
+  ];
+  for (const [px, py, pr, rgb, pa] of pools) {
+    const g = ctx.createRadialGradient(px, py, 0, px, py, pr);
+    g.addColorStop(0, `rgba(${rgb},${pa.toFixed(3)})`);
+    g.addColorStop(0.55, `rgba(${rgb},${(pa * 0.38).toFixed(3)})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2) Broad silky aurora washes sweeping gently across the lower-mid wall
+  const broadCount = lowEnd ? 8 : 14;
+  for (let i = 0; i < broadCount; i += 1) {
+    const t = i / Math.max(1, broadCount - 1);
+    const yEdge = h * (0.34 + t * 0.36 + (rand() - 0.5) * 0.06);
+    const sag = h * (0.08 + rand() * 0.13);
+    const amp = (8 + rand() * 16) * scale;
+    const phase = rand() * Math.PI * 2;
+    const freq = (0.005 + rand() * 0.004) / scale;
+    const baseW = (24 + rand() * 34) * scale;
+    const edgeA = (0.04 + rand() * 0.04).toFixed(3);
+    const centerA = (0.06 + rand() * 0.055).toFixed(3);
+
+    const x0 = w * 0.14;
+    const x1 = w * 0.86;
+    const grad = ctx.createLinearGradient(x0, yEdge, x1, yEdge);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(0.22, `rgba(${leftRgb},${edgeA})`);
+    grad.addColorStop(0.45, `rgba(${deepCyanRgb},${centerA})`);
+    grad.addColorStop(0.58, `rgba(${midRgb},${centerA})`);
+    grad.addColorStop(0.80, `rgba(${rightRgb},${edgeA})`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = baseW;
+    const xStep = lowEnd ? 18 : 10;
+    const pts: Array<[number, number]> = [];
+    for (let x = x0; x <= x1; x += xStep) {
+      const u = (x - x0) / Math.max(1, x1 - x0);
+      const y = yEdge + Math.sin(u * Math.PI) * sag + Math.sin(x * freq + phase) * amp;
+      pts.push([x, y]);
+    }
+    strokeSmoothWave(pts);
+  }
+
+  // 3) Luminous silky filaments riding cleanly along the aurora waves
+  const strandCount = lowEnd ? 14 : 24;
   for (let i = 0; i < strandCount; i += 1) {
     const t = i / Math.max(1, strandCount - 1);
-    const bandY = h * (0.24 + t * 0.56 + (rand() - 0.5) * 0.08);
-    const amp = (14 + rand() * 26) * scale;
+    const bandY = h * (0.36 + t * 0.38 + (rand() - 0.5) * 0.06);
+    const sag = h * (0.07 + t * 0.12 + rand() * 0.06);
+    const amp = (7 + rand() * 14) * scale;
     const phase = rand() * Math.PI * 2;
-    const freq = (0.008 + rand() * 0.006) / scale;
-    const peakA = (0.07 + rand() * 0.09).toFixed(3);
-    const midA = (0.05 + rand() * 0.08).toFixed(3);
+    const freq = (0.007 + rand() * 0.005) / scale;
+    const peakA = (0.055 + rand() * 0.065).toFixed(3);
+    const midA = (0.06 + rand() * 0.065).toFixed(3);
 
     const x0 = w * 0.14;
     const x1 = w * 0.86;
     const grad = ctx.createLinearGradient(x0, bandY, x1, bandY);
     grad.addColorStop(0, "rgba(0,0,0,0)");
     grad.addColorStop(0.22, `rgba(${leftRgb},${peakA})`);
-    grad.addColorStop(0.5, `rgba(${midRgb},${midA})`);
+    grad.addColorStop(0.50, `rgba(${midRgb},${midA})`);
     grad.addColorStop(0.78, `rgba(${rightRgb},${peakA})`);
     grad.addColorStop(1, "rgba(0,0,0,0)");
 
     ctx.strokeStyle = grad;
-    ctx.lineWidth = (1.6 + rand() * 3.4) * scale;
-    ctx.beginPath();
-    const xStep = lowEnd ? 22 : 14;
+    ctx.lineWidth = (2.2 + rand() * 5.5) * scale;
+    const xStep = lowEnd ? 18 : 10;
+    const pts: Array<[number, number]> = [];
     for (let x = x0; x <= x1; x += xStep) {
       const u = (x - x0) / Math.max(1, x1 - x0);
-      const arch = Math.sin(u * Math.PI) * 34 * scale * (t < 0.5 ? -1 : 1);
-      const y = bandY + arch + Math.sin(x * freq + phase) * amp;
-      if (x === x0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      const y = bandY + Math.sin(u * Math.PI) * sag + Math.sin(x * freq + phase) * amp;
+      pts.push([x, y]);
     }
-    ctx.stroke();
+    strokeSmoothWave(pts);
   }
 
-  const vertCount = lowEnd ? 5 : 10;
+  // 4) Soft vertical smoke plumes framing the left & right edges of each bay
+  const vertCount = lowEnd ? 6 : 10;
   for (const side of [-1, 1] as const) {
     const rgb = side === -1 ? leftRgb : rightRgb;
     for (let k = 0; k < vertCount; k += 1) {
-      const xBase = side === -1 ? w * 0.18 + k * 7 * scale : w * 0.82 - k * 7 * scale;
-      const yTop = h * 0.2;
-      const yBot = h * 0.84;
+      const isBroad = k < (lowEnd ? 3 : 4);
+      const xBase =
+        side === -1
+          ? w * 0.17 + (k % 5) * 7 * scale
+          : w * 0.83 - (k % 5) * 7 * scale;
+      const yTop = h * (0.14 + rand() * 0.08);
+      const yBot = h * (0.86 - rand() * 0.06);
+      const a1 = isBroad ? (0.055 + rand() * 0.045).toFixed(3) : (0.065 + rand() * 0.055).toFixed(3);
+      const a2 = isBroad ? (0.035 + rand() * 0.035).toFixed(3) : (0.045 + rand() * 0.045).toFixed(3);
       const grad = ctx.createLinearGradient(xBase, yBot, xBase, yTop);
       grad.addColorStop(0, "rgba(0,0,0,0)");
-      grad.addColorStop(0.28, `rgba(${rgb},${(0.06 + rand() * 0.08).toFixed(3)})`);
-      grad.addColorStop(0.72, `rgba(${midRgb},${(0.05 + rand() * 0.06).toFixed(3)})`);
+      grad.addColorStop(0.25, `rgba(${rgb},${a1})`);
+      grad.addColorStop(0.65, `rgba(${midRgb},${a2})`);
       grad.addColorStop(1, "rgba(0,0,0,0)");
 
       ctx.strokeStyle = grad;
-      ctx.lineWidth = (1.4 + rand() * 2.6) * scale;
-      ctx.beginPath();
-      const yStep = lowEnd ? 20 : 14;
+      ctx.lineWidth = (isBroad ? 22 + rand() * 28 : 3.5 + rand() * 6.5) * scale;
+      const yStep = lowEnd ? 18 : 10;
+      const pts: Array<[number, number]> = [];
       for (let y = yBot; y >= yTop; y -= yStep) {
         const v = (y - yTop) / Math.max(1, yBot - yTop);
-        const wave = Math.sin(v * Math.PI * 2 + k * 0.65) * (10 + rand() * 14) * scale;
-        const x = xBase + wave - side * (1 - v) * 24 * scale;
-        if (y === yBot) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        const wave = Math.sin(v * Math.PI * 1.6 + k * 0.72) * (7 + rand() * 9) * scale;
+        const x = xBase + wave - side * (1 - v) * 14 * scale;
+        pts.push([x, y]);
       }
-      ctx.stroke();
+      strokeSmoothWave(pts);
     }
   }
   ctx.restore();
 
-  featherCanvasBorders(ctx, w, h, 0.24);
+  featherCanvasBorders(ctx, w, h, 0.16);
   return c;
 }
 
@@ -1649,15 +1726,18 @@ export function createRightAngledBandsCanvas(): HTMLCanvasElement {
   ctx.translate(w * 0.5, h * 0.5);
   ctx.rotate(0.42);
   ctx.lineCap = "round";
+  ctx.globalCompositeOperation = "lighter";
   const streaks: Array<[number, number, string, string]> = [
-    [-54, 3.2, "36,204,218", "0.24"],
-    [-34, 2.0, "212,56,136", "0.18"],
-    [-12, 4.0, "130,185,205", "0.22"],
-    [16, 2.4, "228,142,68", "0.16"],
-    [40, 3.0, "36,204,218", "0.20"],
+    [-46, 28, "32,208,224", "0.14"],
+    [-46, 8, "120,235,245", "0.34"],
+    [-12, 34, "32,190,218", "0.12"],
+    [-12, 9, "100,220,238", "0.28"],
+    [26, 36, "224,58,148", "0.16"],
+    [26, 10, "245,110,180", "0.22"],
+    [52, 22, "236,148,72", "0.14"],
   ];
   for (const [y, lw, rgb, alpha] of streaks) {
-    const grad = ctx.createLinearGradient(-160, y, 160, y);
+    const grad = ctx.createLinearGradient(-170, y, 170, y);
     grad.addColorStop(0, "rgba(0,0,0,0)");
     grad.addColorStop(0.28, `rgba(${rgb},${alpha})`);
     grad.addColorStop(0.72, `rgba(${rgb},${alpha})`);
@@ -1665,12 +1745,12 @@ export function createRightAngledBandsCanvas(): HTMLCanvasElement {
     ctx.strokeStyle = grad;
     ctx.lineWidth = lw;
     ctx.beginPath();
-    ctx.moveTo(-160, y);
-    ctx.quadraticCurveTo(0, y + (y < 0 ? -12 : 12), 160, y);
+    ctx.moveTo(-170, y);
+    ctx.quadraticCurveTo(0, y + (y < 0 ? -12 : 12), 170, y);
     ctx.stroke();
   }
   ctx.restore();
-  featherCanvasBorders(ctx, w, h, 0.26);
+  featherCanvasBorders(ctx, w, h, 0.22);
   return c;
 }
 
