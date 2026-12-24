@@ -1440,10 +1440,11 @@ export async function mountScene1Engine(
       triggerTunnelLoad();
     }
 
+    const tunnelReady = !posterMode && tunnel !== null;
     const heroActive =
       inView &&
       !(smoothProgress >= 0.94 && targetProgress >= 0.94) &&
-      !(tb.mounted && tb.p > 0.22);
+      !(tunnelReady && tb.mounted && tb.p > 0.22);
     const tunnelActive = tunnelOnScreen && (tb.active || smoothProgress >= cfg.timeline.explodeStart - 0.01);
 
     // Dispose hero corridor & particle VRAM once tunnel owns the screen, and rebuild cleanly if scrolled back
@@ -1657,9 +1658,14 @@ export async function mountScene1Engine(
     // Crossfade Scene 2 premultiplied directly over Scene 1 across revealStart-0.05..revealStart+0.08 so the background never dips to black.
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // Ensure Scene 2 tunnel fades in unconditionally once tunnel bridge is active, even if Hero smoothProgress lagged or reset
+    const effectiveTunnelInProgress =
+      tb.active && tb.p > 0.02
+        ? Math.max(smoothProgress, cfg.timeline.revealStart + 0.08)
+        : smoothProgress;
     const tunnelIn =
       !posterMode && tunnelActive && tunnel !== null
-        ? smoothstep(cfg.timeline.revealStart - 0.05, cfg.timeline.revealStart + 0.08, smoothProgress)
+        ? smoothstep(cfg.timeline.revealStart - 0.05, cfg.timeline.revealStart + 0.08, effectiveTunnelInProgress)
         : 0;
     const tunnelOut = 1 - smoothstep(0.91, 0.96, tb.p);
     const tunnelAlpha = tunnelIn * tunnelOut;

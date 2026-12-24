@@ -26,16 +26,42 @@ export function Intro({ onDone }: { onDone: () => void }) {
   const startedRef = useRef(false);
   const delegatedFiredRef = useRef(false);
 
-  // 0️⃣  If the pre-paint no-flash script activated Scene 1, skip the legacy splash overlay
+  // 0️⃣  If Scene 1 WebGL assembly activated (on mount, via event, or attribute mutation), skip the legacy splash overlay immediately
   useEffect(() => {
-    const mode = document.documentElement.dataset["scene1"];
-    if ((mode === "assembling" || mode === "ready") && !delegatedFiredRef.current) {
-      delegatedFiredRef.current = true;
+    const delegate = () => {
       setDelegatedToScene1(true);
+      if (delegatedFiredRef.current) return;
+      delegatedFiredRef.current = true;
       onDone();
-    }
+    };
+    const checkAttr = () => {
+      const mode = document.documentElement.dataset["scene1"];
+      if (mode === "assembling" || mode === "ready") {
+        delegate();
+        return true;
+      }
+      return false;
+    };
+    if (checkAttr()) return;
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            if (checkAttr()) mo.disconnect();
+          })
+        : null;
+    mo?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-scene1"],
+    });
+
+    window.addEventListener("gz:scene1-delegated", delegate, { once: true });
+    return () => {
+      mo?.disconnect();
+      window.removeEventListener("gz:scene1-delegated", delegate);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [delegatedToScene1]);
 
   // Derive values only after config is ready
   const introConf = (config["intro_config"] as Record<string, unknown> | undefined) ?? {};
@@ -145,6 +171,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
   if (!logoReady) {
     return (
       <div
+        data-legacy-intro="true"
         className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-[#0b0b0e]/75"
         aria-hidden
       />
@@ -178,6 +205,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
     <AnimatePresence onExitComplete={handleExit}>
       {show && (
         <motion.div
+          data-legacy-intro="true"
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#0b0b0e]/92 backdrop-blur-sm"
           exit={{ clipPath: "circle(0% at 50% 50%)", opacity: 0.6 }}
           initial={{ clipPath: "circle(150% at 50% 50%)" }}

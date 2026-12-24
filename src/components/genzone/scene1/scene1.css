@@ -20,6 +20,11 @@ html[data-scene1="assembling"] [data-scene1-dom="true"] {
   pointer-events: none !important;
 }
 
+html[data-scene1="assembling"] [data-legacy-intro="true"],
+html[data-scene1="ready"] [data-legacy-intro="true"] {
+  display: none !important;
+}
+
 /* Compressed Hero timeline heights (300dvh desktop, 260dvh mobile) + aligned Scene 2 overlap (revealStart 0.55) */
 html .gz-hero-track {
   height: 300dvh;

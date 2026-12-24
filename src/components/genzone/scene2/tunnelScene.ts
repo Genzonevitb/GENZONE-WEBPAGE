@@ -1305,7 +1305,9 @@ export function createTunnelScene(gl: OGLRenderingContext, lowEnd: boolean): Tun
 
         for (const item of stationTextMeshes) {
           const st = stations[item.idx];
-          if (!st || !keepKeys.has(st.key)) {
+          // While holding steady at a station, draw only activeIdx so wide tablets never show adjacent station overlap
+          const isAllowed = state.mobileCalmHold > 0.92 ? item.idx === activeIdx : keepKeys.has(st?.key ?? "");
+          if (!st || !isAllowed) {
             item.mesh.visible = false;
             continue;
           }

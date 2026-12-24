@@ -984,16 +984,21 @@ function MobileTunnelStage({
     tb.mobilePanelHalfY = pose.panelHalfY;
   }, [metrics, reduce, viewport.vw, viewport.vh]);
 
-  useEffect(() => {
-    return () => {
-      resetTunnelBridge();
-    };
-  }, []);
-
-  // Pause single rAF whenever section scrolls completely off-screen
+  // Initialize inView synchronously & observe intersection so canvas never misses Station renders after mount/HMR
   useEffect(() => {
     const el = sectionRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (!el) return;
+    const syncInitial = () => {
+      const r = el.getBoundingClientRect();
+      const vis = r.bottom > 0 && r.top < (window.innerHeight || 844);
+      tunnelBridge.state.inView = vis;
+      if (vis) {
+        tunnelBridge.state.lastActivityMs = performance.now();
+        tunnelBridge.state.onWake?.();
+      }
+    };
+    syncInitial();
+    if (typeof IntersectionObserver === "undefined") return;
     const obs = new IntersectionObserver(
       (entries) => {
         const nextInView = entries[0]?.isIntersecting ?? false;
@@ -1028,6 +1033,9 @@ function MobileTunnelStage({
       tb.mobilePanelHalfZ = pose.panelHalfZ;
       tb.mobilePanelHalfY = pose.panelHalfY;
       tb.active = pSmooth > 0.002;
+      if (pSmooth > 0.002 && pSmooth < 0.999) {
+        tb.inView = true;
+      }
 
       const rt = runtimeStateRef.current;
 
@@ -1676,16 +1684,21 @@ function DesktopTunnelStage({
     tb.camY = camY.get() * metrics.camYScale;
   }, [metrics, viewport.vw, viewport.vh, yaw, pitch, camX, camY]);
 
-  useEffect(() => {
-    return () => {
-      resetTunnelBridge();
-    };
-  }, []);
-
-  // Pause WebGL tunnel pass cleanly whenever section scrolls off-screen
+  // Initialize inView synchronously & pause WebGL tunnel pass cleanly when scrolled off-screen
   useEffect(() => {
     const el = sectionRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (!el) return;
+    const syncInitial = () => {
+      const r = el.getBoundingClientRect();
+      const vis = r.bottom > 0 && r.top < (window.innerHeight || 900);
+      tunnelBridge.state.inView = vis;
+      if (vis) {
+        tunnelBridge.state.lastActivityMs = performance.now();
+        tunnelBridge.state.onWake?.();
+      }
+    };
+    syncInitial();
+    if (typeof IntersectionObserver === "undefined") return;
     const obs = new IntersectionObserver(
       (entries) => {
         const nextInView = entries[0]?.isIntersecting ?? false;
@@ -1713,6 +1726,9 @@ function DesktopTunnelStage({
     tb.camX = interpolateKeyframes(latest, KEYS, CAM_X_DESKTOP) * metrics.camXScale;
     tb.camY = interpolateKeyframes(latest, KEYS, CAM_Y_DESKTOP) * metrics.camYScale;
     tb.active = latest > 0.002;
+    if (latest > 0.002 && latest < 0.999) {
+      tb.inView = true;
+    }
     tb.onWake?.();
 
     if (sectionRef.current) {
@@ -1980,6 +1996,12 @@ export function TunnelStage() {
   useEffect(() => {
     setIsPaused(!autoplayDefaultOn);
   }, [autoplayDefaultOn]);
+
+  useEffect(() => {
+    return () => {
+      resetTunnelBridge();
+    };
+  }, []);
 
   useEffect(() => {
     setClientReady(true);

@@ -413,11 +413,11 @@ export interface MobileCameraStation {
  * corridor center to the next station without leaving the hallway.
  */
 export const MOBILE_STATIONS: readonly MobileCameraStation[] = [
-  { key: "about", wallSide: -1, depthFrac: 0.14, yaw: -34, holdStart: 0.0, holdEnd: 0.15 },
-  { key: "mission", wallSide: -1, depthFrac: 0.3, yaw: -34, holdStart: 0.24, holdEnd: 0.38 },
-  { key: "vision", wallSide: 1, depthFrac: 0.46, yaw: 34, holdStart: 0.47, holdEnd: 0.61 },
-  { key: "experience", wallSide: 1, depthFrac: 0.62, yaw: 34, holdStart: 0.7, holdEnd: 0.82 },
-  { key: "tv", wallSide: 0, depthFrac: 0.8, yaw: 0, holdStart: 0.89, holdEnd: 1.0 },
+  { key: "about", wallSide: -1, depthFrac: 0.13, yaw: -34, holdStart: 0.0, holdEnd: 0.15 },
+  { key: "mission", wallSide: -1, depthFrac: 0.35, yaw: -34, holdStart: 0.24, holdEnd: 0.38 },
+  { key: "vision", wallSide: 1, depthFrac: 0.51, yaw: 34, holdStart: 0.47, holdEnd: 0.61 },
+  { key: "experience", wallSide: 1, depthFrac: 0.73, yaw: 34, holdStart: 0.7, holdEnd: 0.82 },
+  { key: "tv", wallSide: 0, depthFrac: 0.84, yaw: 0, holdStart: 0.89, holdEnd: 1.0 },
 ] as const;
 
 /** Text crossfade windows [inStart, fullStart, fullEnd, outEnd] synced contiguously with MOBILE_STATIONS. */
@@ -480,9 +480,11 @@ export function computeMobilePanelFrame(
   const dz = wallDist / Math.tan(yawRad);
   const eyeDist = Math.hypot(wallDist, dz);
 
-  // Guarantee ~8% side margins + right dot bar clearance even at the perspective-enlarged near edge
+  // Guarantee ~8% side margins, right dot clearance, AND zero overlap between same-wall stations on portrait tablets
   const maxScreenHalfW = Math.max(100, Math.min(vw * 0.415, vw * 0.5 - 40));
-  const halfWorldW = (maxScreenHalfW * eyeDist) / (P * sinA + maxScreenHalfW * cosA);
+  const halfWorldWFromScreen = (maxScreenHalfW * eyeDist) / (P * sinA + maxScreenHalfW * cosA);
+  const maxGapHalfW = Math.max(180, L * 0.088);
+  const halfWorldW = Math.min(halfWorldWFromScreen, roomHalfH * 0.62, maxGapHalfW);
   const nearDepth = Math.max(140, eyeDist - halfWorldW * cosA);
 
   // Vertical fit clearing top fixed Nav (82px) & bottom safe edge (22px)

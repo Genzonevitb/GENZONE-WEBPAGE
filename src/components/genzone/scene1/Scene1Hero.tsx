@@ -224,6 +224,7 @@ export function Scene1Hero({
     setAssembled(true);
     if (typeof document !== "undefined") {
       document.documentElement.setAttribute("data-scene1", "ready");
+      window.dispatchEvent(new Event("gz:scene1-delegated"));
       try {
         performance.mark("scene1:dom-ready");
       } catch {
@@ -295,6 +296,7 @@ export function Scene1Hero({
         window.scrollTo({ top: 0, behavior: "instant" });
       }
       document.documentElement.setAttribute("data-scene1", "assembling");
+      window.dispatchEvent(new Event("gz:scene1-delegated"));
 
       const maxLockMs = override === "slow" ? assemblyDurationMs + 1000 : SCROLL_LOCK_MAX_MS;
       const unlock = () => {

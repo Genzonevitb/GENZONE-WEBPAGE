@@ -277,7 +277,21 @@ export function Scroll3D({
 
   const readyFactor = useMotionValue(ready ? 1 : 0);
   useEffect(() => {
-    readyFactor.set(ready && active ? 1 : 0);
+    const syncReady = () => {
+      const mode = typeof document !== "undefined" ? document.documentElement.dataset["scene1"] : "";
+      const delegatedOrScrolled =
+        mode === "assembling" ||
+        mode === "ready" ||
+        (typeof window !== "undefined" && window.scrollY > 20);
+      readyFactor.set((ready || delegatedOrScrolled) && active ? 1 : 0);
+    };
+    syncReady();
+    window.addEventListener("gz:scene1-delegated", syncReady);
+    window.addEventListener("scroll", syncReady, { passive: true, once: true });
+    return () => {
+      window.removeEventListener("gz:scene1-delegated", syncReady);
+      window.removeEventListener("scroll", syncReady);
+    };
   }, [ready, active, readyFactor]);
 
   const gatedScroll = useTransform([smoothedScroll, readyFactor], ([s, f]) => {
