@@ -1,5 +1,18 @@
 /* Scene 2 — Floating About Tunnel + Burn Choreography + White Flash -> TV Handoff */
 
+/* Compact TV dwell + crisp TV -> Newspaper transition without extra blank scroll */
+html [data-scene2-mode="floating-tunnel"].s2-tunnel-track {
+  height: 580dvh;
+  margin-bottom: -24dvh;
+}
+
+@media (max-width: 767px), (min-width: 768px) and (max-aspect-ratio: 100/105) {
+  html [data-scene2-mode="floating-tunnel"].s2-tunnel-track {
+    height: 500dvh;
+    margin-bottom: -19dvh;
+  }
+}
+
 [data-scene2-mode="floating-tunnel"] .ft-sticky-stage {
   opacity: 0;
   visibility: hidden;

@@ -18,7 +18,7 @@ import "./tunnel.css";
 import "./floatingTunnel.css";
 
 const DEFAULT_TV_HEADING = "GenZone Broadcast";
-const TV_DWELL_FRAC = 0.84; // 0..0.84 sweeps beats 0..portalEnd; 0.84..1.0 holds interactive TV
+const TV_DWELL_FRAC = 0.935; // 0..0.935 sweeps beats 0..portalEnd; short settle before #events rises into view
 const PORTAL_OPEN_START = 0.14; // Begins right as Hero logo burst forms the center circle
 const PORTAL_OPEN_END = 0.57; // Completes full-bleed portal takeover across the viewport
 
@@ -443,7 +443,7 @@ export function FloatingTunnelStage() {
       if (!sec || typeof window === "undefined") return;
       const clampedBeat = clamp(beatIdx, 0, maxBeatIndex);
       const frac = clampedBeat / Math.max(1, maxBeatIndex);
-      const pScroll = clampedBeat >= maxBeatIndex ? 0.91 : frac * TV_DWELL_FRAC;
+      const pScroll = clampedBeat >= maxBeatIndex ? 0.945 : frac * TV_DWELL_FRAC;
       const rect = sec.getBoundingClientRect();
       const top = rect.top + window.scrollY;
       const vh = window.innerHeight || liveRef.current.viewportH;

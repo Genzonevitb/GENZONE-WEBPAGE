@@ -4,13 +4,13 @@
   position: relative;
   width: 100%;
   overflow-x: clip;
-  padding: 5.5rem 0.75rem 4rem;
+  padding: 4.25rem 0.75rem 3.5rem;
   background-color: #0b0b0d;
 }
 
 @media (min-width: 768px) {
   .gz-news-section {
-    padding: 6.5rem 2rem 5rem;
+    padding: 5.25rem 2rem 4.5rem;
   }
 }
 
