@@ -5,7 +5,7 @@ import { Nav } from "@/components/genzone/Nav";
 import { Hero } from "@/components/genzone/Hero";
 import { mergeHeroScroll3DConfig, Scroll3D, Scroll3DEmerge } from "@/components/genzone/Scroll3D";
 import { About, Events, Gallery, Panel } from "@/components/genzone/Sections";
-import { Scene2Section } from "@/components/genzone/scene2/Scene2Section";
+import { Scene2Section } from "@/components/genzone/4d-tunnel/Scene2Section";
 import { NewspaperSection } from "@/components/newspaper/NewspaperSection";
 import { normalizeEventRow, type NewspaperEvent } from "@/components/newspaper/types";
 import { supabase } from "@/lib/supabase";

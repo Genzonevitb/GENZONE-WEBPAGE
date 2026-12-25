@@ -15,7 +15,7 @@ import {
   createIndustrialCeilingCanvas,
   createRightAngledBandsCanvas,
   createTrackSpotLightCanvas,
-} from "@/components/genzone/scene2/corridorArt";
+} from "@/components/genzone/4d-tunnel/corridorArt";
 import { hexToRgbVec, type Scene1Config, type Scene1Tier } from "./config";
 
 const DEG2RAD = Math.PI / 180;
@@ -553,7 +553,7 @@ const ACCENT_DECAL_FRAG = /* glsl */ `
   }
 `;
 
-// Dim architectural far-end screen/doorway (capped well below hero logo luminance/saturation)
+// Dim architectural circular portal iris at far corridor end (ignites gently with particle burst)
 const FAR_SCREEN_FRAG = /* glsl */ `
   precision highp float;
   uniform vec3 uCyan;
@@ -565,27 +565,35 @@ const FAR_SCREEN_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uFocus;
   uniform float uBrightness;
+  uniform float uFlare;
   uniform float uAlpha;
 
   varying vec2 vUv;
 
   void main() {
     vec2 p = vUv * 2.0 - 1.0;
-    float frameDist = max(abs(p.x), abs(p.y));
-    if (frameDist > 1.0) discard;
+    float r = length(p);
+    if (r > 1.0) discard;
 
-    // Outer recessed slim doorway trim in dim warm-amber / violet
-    float archBorder = smoothstep(0.90, 0.945, frameDist) * smoothstep(0.995, 0.95, frameDist) * step(-0.90, p.y);
-    float innerMask = step(frameDist, 0.895);
+    float ang = atan(p.y, p.x);
+    float ringBand = smoothstep(0.70, 0.85, r) * smoothstep(0.995, 0.865, r);
+    float innerMask = smoothstep(0.86, 0.0, r);
 
-    // Softly glowing muted screen glass with fine scanlines & calm palette horizon gradient (dimmer than hero logo)
-    float scan = 0.88 + 0.12 * sin(vUv.y * 88.0 + uTime * 1.4);
-    float radial = exp(-dot(p, p) * 1.55);
-    vec3 screenCol = mix(uCharcoalDark * 1.15, mix(uViolet, uCyan, vUv.x * 0.65), radial * 0.55) * scan;
-    vec3 archCol = mix(uOrange, uYellow, 0.42) * 0.78;
+    // Swirl palette around the portal rim so it matches bursting GenZone logo particles
+    float swirlPhase = ang * 0.31830988 + uTime * 0.14;
+    float s = fract(swirlPhase);
+    vec3 rimPalette = mix(uCyan, uViolet, smoothstep(0.0, 0.35, s));
+    rimPalette = mix(rimPalette, uPink, smoothstep(0.32, 0.68, s));
+    rimPalette = mix(rimPalette, mix(uOrange, uYellow, 0.5), smoothstep(0.66, 0.96, s));
 
-    vec3 col = (screenCol * innerMask + archCol * archBorder) * clamp(uBrightness * 1.35, 0.25, 0.65) * mix(0.45, 1.0, uFocus);
-    float outA = clamp((innerMask * 0.82 + archBorder * 0.95) * uAlpha, 0.0, 1.0);
+    float scan = 0.88 + 0.12 * sin(vUv.y * 72.0 - uTime * 1.6);
+    float radial = exp(-r * r * 2.2);
+    vec3 coreCol = mix(uCharcoalDark * 1.12, mix(uViolet, uCyan, 0.45 + 0.35 * cos(ang + uTime * 0.3)), radial * 0.62) * scan;
+
+    float burstBoost = 1.0 + uFlare * 0.95;
+    float restGain = clamp(uBrightness * 1.05, 0.18, 0.46) * burstBoost;
+    vec3 col = (coreCol * innerMask * 0.72 + rimPalette * ringBand * 1.35) * restGain * mix(0.45, 1.0, uFocus);
+    float outA = clamp((innerMask * 0.68 + ringBand * 0.96) * uAlpha, 0.0, 1.0);
     if (outA < 0.01) discard;
     gl_FragColor = vec4(col * outA, outA);
   }
@@ -904,9 +912,9 @@ export function createCorridorScene(
       uLength: { value: length },
       uDepthFrac: { value: 0.992 },
       uCenterX: { value: 0 },
-      uCenterY: { value: -0.02 },
+      uCenterY: { value: 0.0 },
       uSizeW: { value: 0.72 },
-      uSizeH: { value: 0.56 },
+      uSizeH: { value: 0.72 },
       uCyan: { value: cyanRgb },
       uViolet: { value: violetRgb },
       uPink: { value: pinkRgb },
@@ -916,6 +924,7 @@ export function createCorridorScene(
       uTime: { value: 0 },
       uFocus: { value: 0 },
       uBrightness: { value: cfg.corridor.farScreenBrightness },
+      uFlare: { value: 0 },
       uAlpha: { value: 1 },
     },
     transparent: true,
@@ -1048,6 +1057,7 @@ export function createCorridorScene(
       if (params.farScreenEnabled) {
         farScreenProgram.uniforms["uTime"]!.value = params.tSec;
         farScreenProgram.uniforms["uFocus"]!.value = params.focus;
+        farScreenProgram.uniforms["uFlare"]!.value = params.flare;
         farScreenProgram.uniforms["uAlpha"]!.value = params.corridorAlpha;
       }
 

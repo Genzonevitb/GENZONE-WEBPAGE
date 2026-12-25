@@ -35,8 +35,8 @@ import {
   fetchUniqueMarqueeWords,
   type WordTextureEntry,
 } from "./wordTextures";
-import type { TunnelRenderHandle } from "@/components/genzone/scene2/tunnelScene";
-import { tunnelBridge } from "@/components/genzone/scene2/tunnelBridge";
+import type { TunnelRenderHandle } from "@/components/genzone/4d-tunnel/tunnelScene";
+import { tunnelBridge } from "@/components/genzone/4d-tunnel/tunnelBridge";
 
 // Session-scoped performance downgrade ceiling (never upgrades back up in the same session)
 let sessionLockedTier: Scene1Tier | null = null;
@@ -326,12 +326,12 @@ export async function mountScene1Engine(
   // Lazy-loaded AFTER hero intro finishes so Scene 2 textures never block hero startup
   let tunnel: TunnelRenderHandle | null = null;
   let tunnelLoading = false;
-  let tunnelModulePromise: Promise<typeof import("@/components/genzone/scene2/tunnelScene")> | null = null;
+  let tunnelModulePromise: Promise<typeof import("@/components/genzone/4d-tunnel/tunnelScene")> | null = null;
   const triggerTunnelLoad = () => {
     if (disposed || tunnel || tunnelLoading) return;
     tunnelLoading = true;
     if (!tunnelModulePromise) {
-      tunnelModulePromise = import("@/components/genzone/scene2/tunnelScene");
+      tunnelModulePromise = import("@/components/genzone/4d-tunnel/tunnelScene");
     }
     void tunnelModulePromise
       .then(({ createTunnelScene }) => {

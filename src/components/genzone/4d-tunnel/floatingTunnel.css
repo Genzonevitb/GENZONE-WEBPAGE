@@ -1,0 +1,321 @@
+/* Scene 2 — Floating About Tunnel + Burn Choreography + White Flash -> TV Handoff */
+
+[data-scene2-mode="floating-tunnel"] .ft-sticky-stage {
+  opacity: 0;
+  visibility: hidden;
+  will-change: opacity, clip-path;
+}
+
+.ft-entry-portal-ring {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 200px;
+  height: 200px;
+  z-index: 19;
+  pointer-events: none;
+  border-radius: 9999px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(-50%, -50%, 0) scale(0.1);
+  background: radial-gradient(
+    closest-side circle,
+    rgba(0, 217, 255, 0) 64%,
+    rgba(0, 217, 255, 0.36) 70.5%,
+    rgba(255, 255, 255, 0.92) 74%,
+    rgba(255, 22, 138, 0.52) 78.5%,
+    rgba(138, 79, 255, 0.24) 86%,
+    rgba(138, 79, 255, 0) 98%
+  );
+  will-change: transform, opacity;
+}
+
+.ft-entry-portal-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(0, 217, 255, 0.94),
+    rgba(138, 79, 255, 0.92),
+    rgba(255, 22, 138, 0.94),
+    rgba(255, 213, 0, 0.88),
+    rgba(0, 217, 255, 0.94)
+  );
+  -webkit-mask-image: radial-gradient(closest-side circle, transparent 70%, #000 73.2%, #000 74.8%, transparent 78.5%);
+  mask-image: radial-gradient(closest-side circle, transparent 70%, #000 73.2%, #000 74.8%, transparent 78.5%);
+  opacity: 0.9;
+}
+
+[data-scene2-mode="floating-tunnel"] {
+  --ft-bg-page: #13202d;
+  --ft-text-primary: #eef4fa;
+  --ft-text-secondary: #98aec4;
+  --ft-pill-bg: rgba(21, 35, 50, 0.72);
+  --ft-pill-border: rgba(164, 198, 228, 0.2);
+  --ft-pill-hover: rgba(31, 50, 70, 0.88);
+  --ft-panel-bg: rgba(17, 29, 42, 0.94);
+  --ft-panel-border: rgba(164, 198, 228, 0.18);
+  --ft-hud-fade-start: rgba(19, 32, 45, 0);
+  --ft-hud-fade-end: rgba(19, 32, 45, 0.9);
+  --ft-ember-core: rgba(255, 166, 86, 0.95);
+  --ft-ember-glow: rgba(255, 128, 48, 0.52);
+  --ft-text-float-shadow: 0 6px 28px rgba(6, 11, 18, 0.82), 0 2px 8px rgba(6, 11, 18, 0.9);
+  color: var(--ft-text-primary);
+  overflow-x: clip;
+  user-select: none;
+}
+
+[data-scene2-mode="floating-tunnel"].ft-light {
+  --ft-bg-page: #eef1f6;
+  --ft-text-primary: #0f1722;
+  --ft-text-secondary: #4e5d70;
+  --ft-pill-bg: rgba(255, 255, 255, 0.78);
+  --ft-pill-border: rgba(15, 23, 34, 0.12);
+  --ft-pill-hover: rgba(255, 255, 255, 0.96);
+  --ft-panel-bg: rgba(246, 248, 252, 0.94);
+  --ft-panel-border: rgba(15, 23, 34, 0.12);
+  --ft-hud-fade-start: rgba(238, 241, 246, 0);
+  --ft-hud-fade-end: rgba(238, 241, 246, 0.92);
+  --ft-ember-core: rgba(196, 98, 36, 0.9);
+  --ft-ember-glow: rgba(214, 122, 54, 0.45);
+  --ft-text-float-shadow: 0 2px 18px rgba(238, 241, 246, 0.88), 0 1px 4px rgba(238, 241, 246, 0.95);
+}
+
+.ft-webgl-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.ft-webgl-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ft-burn-ambient-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 154, 72, 0.14) 0%, rgba(224, 96, 36, 0.05) 44%, rgba(0, 0, 0, 0) 74%);
+  will-change: opacity;
+}
+
+[data-scene2-mode="floating-tunnel"].ft-light .ft-burn-ambient-flash {
+  background: radial-gradient(circle at 50% 50%, rgba(212, 114, 48, 0.1) 0%, rgba(180, 82, 30, 0.03) 46%, rgba(0, 0, 0, 0) 74%);
+}
+
+.ft-story-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  overflow: hidden;
+  perspective: 1150px;
+}
+
+.ft-story-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(12, 18, 26, 0.48) 0%,
+    rgba(12, 18, 26, 0.22) 34%,
+    transparent 62%
+  );
+}
+
+.ft-chapter-hero {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-block;
+  z-index: 14;
+  pointer-events: none;
+  transform-origin: left center;
+  will-change: transform, opacity;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ft-chapter-kicker {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 0.75rem;
+  white-space: nowrap;
+  color: var(--ft-text-secondary);
+}
+
+.ft-chapter-subtitle {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 0.85rem;
+  white-space: nowrap;
+  color: var(--ft-text-secondary);
+}
+
+.ft-chapter-cue {
+  position: absolute;
+  top: calc(100% + 2.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--ft-text-secondary);
+}
+
+.ft-about-hero-title {
+  font-size: clamp(2rem, 7.2vw, 5.4rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.94;
+  white-space: nowrap;
+  color: var(--ft-text-primary);
+  text-shadow: 0 12px 42px rgba(0, 0, 0, 0.32);
+}
+
+[data-scene2-mode="floating-tunnel"].ft-light .ft-about-hero-title {
+  text-shadow: 0 10px 30px rgba(15, 23, 34, 0.08);
+}
+
+.ft-story-beat {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 12;
+  width: min(88vw, 600px);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .ft-story-beat {
+    width: min(62vw, 520px);
+  }
+}
+
+.ft-burn-line {
+  text-shadow: var(--ft-text-float-shadow);
+  will-change: transform, opacity;
+  transform-origin: left center;
+}
+
+.ft-beat-quote-mark {
+  line-height: 0.78;
+  color: var(--ft-ember-core);
+  opacity: 0.88;
+  font-family: Georgia, serif;
+}
+
+/* White-flash portal overlay bridging tunnel exit -> Retro TV room */
+.ft-portal-white-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  will-change: opacity;
+}
+
+.ft-portal-radial-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 140vmax;
+  height: 140vmax;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%) scale(0.12);
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(255, 255, 255, 0.96) 24%,
+    rgba(232, 240, 255, 0.72) 44%,
+    rgba(244, 152, 214, 0.24) 64%,
+    rgba(124, 96, 255, 0) 80%
+  );
+  will-change: transform, opacity;
+}
+
+.ft-portal-flash-sheet {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.ft-portal-crt-streak {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100vw;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(196, 178, 255, 0.85) 18%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 156, 212, 0.85) 82%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow: 0 0 28px 10px rgba(255, 255, 255, 0.9), 0 0 64px 20px rgba(244, 148, 214, 0.45);
+  transform: translate(-50%, -50%) scaleX(0.05) scaleY(1);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.ft-tv-handoff-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse 46% 52% at 6% 58%, rgba(108, 72, 214, 0.34) 0%, rgba(108, 72, 214, 0) 70%),
+    radial-gradient(ellipse 48% 54% at 94% 52%, rgba(218, 56, 118, 0.34) 0%, rgba(218, 56, 118, 0) 72%),
+    radial-gradient(ellipse 52% 36% at 14% 92%, rgba(212, 64, 154, 0.28) 0%, rgba(212, 64, 154, 0) 72%),
+    radial-gradient(ellipse 80% 42% at 50% 100%, rgba(164, 108, 154, 0.22) 0%, rgba(10, 9, 15, 0) 68%),
+    #09080e;
+  color: #f4f2f8;
+  will-change: opacity, transform;
+}
+
+.ft-tv-handoff-stage.is-active {
+  pointer-events: auto;
+}
+
+.ft-custom-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ft-custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ft-custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(142, 162, 184, 0.28);
+  border-radius: 999px;
+}
