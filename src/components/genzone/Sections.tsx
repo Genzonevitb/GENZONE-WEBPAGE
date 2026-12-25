@@ -13,7 +13,12 @@ import {
   type GalleryAlbum,
   type GalleryPhoto,
 } from "@/components/gallery/GalleryShowcase";
+import EditorialGallery from "@/components/gallery/EditorialGallery";
+import EditorialPanel, { type EditorialPanelMember } from "./EditorialPanel";
 import GridMotion from "@/components/gallery/GridMotion";
+
+export const EDITORIAL_GALLERY_ENABLED = true;
+export const EDITORIAL_PANEL_ENABLED = true;
 import { supabase } from "@/lib/supabase";
 import { accentBg, accentBorder, accentText, Reveal, SectionTag, SplitHeading } from "./shared";
 import { AboutCubeSection } from "./AboutCubeSection";
@@ -1415,6 +1420,17 @@ export function Gallery() {
     return [];
   }, [albums, photos]);
 
+  if (EDITORIAL_GALLERY_ENABLED) {
+    return (
+      <EditorialGallery
+        photos={photos}
+        albums={albums}
+        label={label}
+        heading={heading}
+      />
+    );
+  }
+
   return (
     <section
       id="gallery"
@@ -2522,15 +2538,17 @@ export function Panel({
   onOverlayOpenChange?: ((open: boolean) => void) | undefined;
 } = {}) {
   const [members, setMembers] = useState<DbMember[]>(() => processPanelMembers([]));
-  const [popupMember, setPopupMember] = useState<DbMember | null>(null);
+  const [popupState, setPopupState] = useState<{ member: DbMember; initialIndex: number } | null>(
+    null,
+  );
   const [card3dCfg, setCard3dCfg] = useState<CardConfig>(DEFAULT_CARD_CONFIG);
   const sectionRef = useRef<HTMLElement>(null);
   const settings = useSettings(["panel_label", "panel_heading"]);
   const config = useSiteConfig();
 
   useEffect(() => {
-    onOverlayOpenChange?.(popupMember !== null);
-  }, [popupMember, onOverlayOpenChange]);
+    onOverlayOpenChange?.(popupState !== null);
+  }, [popupState, onOverlayOpenChange]);
 
   useEffect(() => {
     return () => onOverlayOpenChange?.(false);
@@ -2565,89 +2583,101 @@ export function Panel({
 
   return (
     <>
-      <section
-        id="panel"
-        ref={sectionRef}
-        className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40"
-      >
-        <SectionTag n="04" label={label} />
-        <SplitHeading
-          text={heading}
-          className="mb-10 max-w-5xl font-display text-3xl sm:text-5xl font-black uppercase leading-[0.95] md:mb-16 md:text-8xl break-words"
+      {EDITORIAL_PANEL_ENABLED ? (
+        <EditorialPanel
+          members={members as unknown as EditorialPanelMember[]}
+          label={label}
+          heading={heading}
+          onOpenMember={(member, initialIndex = 0) => {
+            setPopupState({ member: member as unknown as DbMember, initialIndex });
+          }}
         />
+      ) : (
+        <section
+          id="panel"
+          ref={sectionRef}
+          className="overflow-x-clip px-5 py-16 scroll-mt-16 sm:py-24 md:px-16 md:py-40"
+        >
+          <SectionTag n="04" label={label} />
+          <SplitHeading
+            text={heading}
+            className="mb-10 max-w-5xl font-display text-3xl sm:text-5xl font-black uppercase leading-[0.95] md:mb-16 md:text-8xl break-words"
+          />
 
-        {/* Visually hidden member list for SEO / accessibility */}
-        <ul className="sr-only" aria-label="Panel members">
-          {members.map((m) => (
-            <li key={m.id}>
-              {m.name} — {m.role}
-            </li>
-          ))}
-        </ul>
+          {/* Visually hidden member list for SEO / accessibility */}
+          <ul className="sr-only" aria-label="Panel members">
+            {members.map((m) => (
+              <li key={m.id}>
+                {m.name} — {m.role}
+              </li>
+            ))}
+          </ul>
 
-        {/* ── 2D Staggered Photo Grid ── */}
-        <div className="grid grid-cols-2 gap-x-3.5 gap-y-8 sm:gap-x-4 sm:gap-y-12 md:grid-cols-3 md:gap-x-8">
-          {members.map((p, i) => (
-            <Reveal key={p.id} delay={(i % 3) * 0.1} className={i % 3 === 1 ? "md:mt-24" : ""}>
-              <figure
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  setPopupMember(p);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setPopupMember(p);
-                  }
-                }}
-                className="group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan rounded-xl"
-              >
-                <div className="relative aspect-[3/4] overflow-hidden rounded-xl border transition-all duration-500 group-hover:-rotate-2 group-hover:border-foreground">
-                  {p.portrait_url ? (
-                    <img
-                      src={p.portrait_url}
-                      alt={p.name}
-                      style={{ objectPosition: p.focal_point || "50% 50%" }}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          {/* ── 2D Staggered Photo Grid ── */}
+          <div className="grid grid-cols-2 gap-x-3.5 gap-y-8 sm:gap-x-4 sm:gap-y-12 md:grid-cols-3 md:gap-x-8">
+            {members.map((p, i) => (
+              <Reveal key={p.id} delay={(i % 3) * 0.1} className={i % 3 === 1 ? "md:mt-24" : ""}>
+                <figure
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setPopupState({ member: p, initialIndex: 0 });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setPopupState({ member: p, initialIndex: 0 });
+                    }
+                  }}
+                  className="group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan rounded-xl"
+                >
+                  <div className="relative aspect-[3/4] overflow-hidden rounded-xl border transition-all duration-500 group-hover:-rotate-2 group-hover:border-foreground">
+                    {p.portrait_url ? (
+                      <img
+                        src={p.portrait_url}
+                        alt={p.name}
+                        style={{ objectPosition: p.focal_point || "50% 50%" }}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="placeholder-tile absolute inset-0 flex items-start p-4">
+                        <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                          Portrait placeholder
+                        </span>
+                      </div>
+                    )}
+                    <div
+                      className={`absolute inset-x-0 bottom-0 h-1/2 translate-y-full opacity-50 blur-2xl transition-transform duration-700 group-hover:translate-y-0 ${accentBg[p.accent]}`}
                     />
-                  ) : (
-                    <div className="placeholder-tile absolute inset-0 flex items-start p-4">
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-                        Portrait placeholder
-                      </span>
-                    </div>
-                  )}
-                  <div
-                    className={`absolute inset-x-0 bottom-0 h-1/2 translate-y-full opacity-50 blur-2xl transition-transform duration-700 group-hover:translate-y-0 ${accentBg[p.accent]}`}
-                  />
-                </div>
-                <figcaption className="mt-3 sm:mt-4 min-w-0">
-                  <p
-                    className={`truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs ${accentText[p.accent]}`}
-                  >
-                    {p.role}
-                  </p>
-                  <p className="font-display text-base font-black uppercase leading-tight sm:text-xl md:text-2xl group-hover:text-cyan transition-colors">
-                    {p.name}
-                  </p>
-                </figcaption>
-              </figure>
-            </Reveal>
-          ))}
-        </div>
-      </section>
+                  </div>
+                  <figcaption className="mt-3 sm:mt-4 min-w-0">
+                    <p
+                      className={`truncate font-mono text-[10px] uppercase tracking-widest sm:text-xs ${accentText[p.accent]}`}
+                    >
+                      {p.role}
+                    </p>
+                    <p className="font-display text-base font-black uppercase leading-tight sm:text-xl md:text-2xl group-hover:text-cyan transition-colors">
+                      {p.name}
+                    </p>
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 3D ID Card Modal Popup */}
       <AnimatePresence>
-        {popupMember && (
+        {popupState && (
           <Suspense fallback={null}>
             <LazyPanelCardPopup
               member={
-                popupMember as unknown as import("@/components/panel3d/PanelCardPopup").PopupMember
+                popupState.member as unknown as import("@/components/panel3d/PanelCardPopup").PopupMember
               }
+              initialIndex={popupState.initialIndex}
               cfg={card3dCfg}
-              onClose={() => setPopupMember(null)}
+              onClose={() => setPopupState(null)}
             />
           </Suspense>
         )}

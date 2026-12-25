@@ -1,0 +1,605 @@
+/* Dark Editorial Kinetic Directory — Panel Section */
+
+.ep-section {
+  --ep-bg: #050505;
+  --ep-glass: rgba(13, 13, 17, 0.9);
+  --ep-border: rgba(255, 255, 255, 0.09);
+  --ep-green: #00d25b;
+  --ep-blue: #00c4ff;
+  --ep-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ep-wipe-ease: cubic-bezier(0.77, 0, 0.175, 1);
+
+  position: relative;
+  width: 100%;
+  background-color: var(--ep-bg);
+  color: #ffffff;
+  overflow-x: clip;
+  padding: clamp(0.5rem, 1.4dvh, 1.25rem) clamp(1.1rem, 4vw, 4rem) clamp(3rem, 6dvh, 4.5rem);
+}
+
+.ep-top-bridge {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: clamp(0.75rem, 1.6dvh, 1.2rem);
+}
+
+.ep-top-hairline {
+  width: 1px;
+  height: 24px;
+  background: linear-gradient(to bottom, #00c4ff, rgba(0, 196, 255, 0.12));
+}
+
+/* Top Kinetic Revealing Hero ("THE PEOPLE BEHIND THE NOISE.") */
+.ep-panel-hero {
+  padding-bottom: clamp(1.35rem, 2.8dvh, 2.15rem);
+  margin-bottom: clamp(1.85rem, 3.6dvh, 2.85rem);
+  border-bottom: 1px solid var(--ep-border);
+}
+
+.ep-hero-headline {
+  font-family: var(--font-display, "Syne", sans-serif);
+  font-size: clamp(2.15rem, 5.4vw, 4.35rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  color: #ffffff;
+  max-width: 18ch;
+}
+
+.ep-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0.04em 0 0.14em;
+  margin-right: 0.24em;
+}
+
+.ep-word-inner {
+  display: inline-block;
+  transform: translate3d(0, 112%, 0);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 0.52s var(--ep-ease),
+    opacity 0.4s ease;
+}
+
+.ep-panel-hero.is-revealed .ep-word-inner {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.ep-panel-hero.is-settled .ep-word-mask {
+  overflow: visible;
+}
+
+.ep-panel-hero.is-settled .ep-word-inner {
+  will-change: auto;
+}
+
+.ep-hero-accent-word:not(.is-settled) {
+  color: var(--ep-blue);
+}
+
+.ep-container {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+/* Section Headers */
+.ep-group {
+  margin-bottom: clamp(4rem, 8dvh, 6.5rem);
+}
+
+.ep-group-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: clamp(1.5rem, 3.2dvh, 2.5rem);
+  border-bottom: 1px solid var(--ep-border);
+}
+
+.ep-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.ep-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+}
+
+.ep-dot-green {
+  background-color: var(--ep-green);
+  box-shadow: 0 0 10px rgba(0, 210, 91, 0.7);
+}
+
+.ep-dot-blue {
+  background-color: var(--ep-blue);
+  box-shadow: 0 0 10px rgba(0, 196, 255, 0.7);
+}
+
+.ep-heading {
+  font-family: var(--font-display, "Syne", sans-serif);
+  font-size: clamp(1.9rem, 4.4vw, 3.6rem);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+/* Dual-Curtain Portrait Wipe (GPU transform only — zero filter animation) */
+.ep-curtain-frame {
+  position: relative;
+  overflow: hidden;
+  background-color: #0b0b0f;
+}
+
+.ep-curtain {
+  position: absolute;
+  inset: -1px;
+  z-index: 15;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.ep-curtain-accent {
+  z-index: 14;
+  transition: transform 0.62s var(--ep-wipe-ease) 0.14s;
+}
+
+.ep-curtain-dark {
+  background-color: #050505;
+  z-index: 15;
+  transition: transform 0.52s var(--ep-wipe-ease);
+}
+
+.ep-curtain-accent.is-green {
+  background-color: var(--ep-green);
+}
+
+.ep-curtain-accent.is-blue {
+  background-color: var(--ep-blue);
+}
+
+.ep-curtain-frame.is-revealed .ep-curtain-dark {
+  transform: translate3d(0, -104%, 0);
+}
+
+.ep-curtain-frame.is-revealed .ep-curtain-accent {
+  transform: translate3d(0, -104%, 0);
+}
+
+.ep-curtain-frame.is-settled .ep-curtain {
+  will-change: auto;
+  visibility: hidden;
+}
+
+/* Anagram Name Transition (Signal Green / Electric Blue -> White) */
+.ep-anagram {
+  transition: color 0.42s ease 0.24s;
+}
+
+.ep-anagram-green {
+  color: var(--ep-green);
+}
+
+.ep-anagram-blue {
+  color: var(--ep-blue);
+}
+
+.ep-anagram.is-settled {
+  color: #ffffff;
+}
+
+/* Faculty Cards (Signal Green #00d25b) */
+.ep-faculty-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: clamp(16px, 2.5vw, 28px);
+}
+
+@media (min-width: 768px) {
+  .ep-faculty-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ep-faculty-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(112px, 40%) 1fr;
+  align-items: stretch;
+  width: 100%;
+  min-height: 220px;
+  text-align: left;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: var(--ep-glass);
+  border: 1px solid rgba(0, 210, 91, 0.2);
+  cursor: pointer;
+  transition: border-color 0.25s ease, transform 0.3s var(--ep-ease), box-shadow 0.3s ease;
+}
+
+@media (max-width: 480px) {
+  .ep-faculty-card {
+    grid-template-columns: minmax(105px, 42%) 1fr;
+    min-height: 190px;
+  }
+}
+
+.ep-faculty-card:hover,
+.ep-faculty-card:focus-visible {
+  border-color: var(--ep-green);
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 22px 48px rgba(0, 210, 91, 0.12);
+  outline: none;
+}
+
+.ep-faculty-media {
+  position: relative;
+  height: 100%;
+  min-height: 200px;
+}
+
+.ep-faculty-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(14px, 2.4vw, 24px);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Core Panel Grid (Electric Blue #00c4ff) */
+.ep-core-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: clamp(16px, 2.4vw, 28px);
+}
+
+@media (min-width: 640px) {
+  .ep-core-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .ep-core-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ep-core-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: var(--ep-glass);
+  border: 1px solid var(--ep-border);
+  cursor: pointer;
+  transition: border-color 0.25s ease, transform 0.3s var(--ep-ease), box-shadow 0.3s ease;
+}
+
+.ep-core-card:hover,
+.ep-core-card:focus-visible {
+  border-color: var(--ep-blue);
+  transform: translate3d(0, -4px, 0);
+  box-shadow: 0 24px 52px rgba(0, 196, 255, 0.14);
+  outline: none;
+}
+
+.ep-core-portrait {
+  aspect-ratio: 3 / 4;
+  width: 100%;
+}
+
+.ep-core-meta {
+  padding: 14px 16px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Team Leads Zig-Zag Split Cards (#00c4ff Electric Blue) */
+.ep-teams-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: clamp(16px, 2.4vw, 24px);
+}
+
+@media (min-width: 768px) {
+  .ep-teams-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .ep-teams-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ep-team-card {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: var(--ep-glass);
+  border: 1px solid rgba(0, 196, 255, 0.18);
+  transition: border-color 0.25s ease, box-shadow 0.3s ease;
+}
+
+.ep-team-card:hover,
+.ep-team-card:focus-within {
+  border-color: rgba(0, 196, 255, 0.68);
+  box-shadow: 0 20px 46px rgba(0, 196, 255, 0.12);
+}
+
+.ep-team-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ep-zigzag-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 220px;
+  overflow: hidden;
+  background-color: #050505;
+}
+
+.ep-half-btn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  transition: opacity 0.25s ease, transform 0.35s var(--ep-ease);
+}
+
+.ep-half-btn:focus-visible {
+  outline: 2px solid var(--ep-blue);
+  outline-offset: -3px;
+}
+
+.ep-single-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+}
+
+.ep-single-btn:focus-visible {
+  outline: 2px solid var(--ep-blue);
+  outline-offset: -3px;
+}
+
+.ep-single-btn:hover .ep-half-photo,
+.ep-single-btn:focus-visible .ep-half-photo {
+  transform: scale(1.04);
+}
+
+.ep-single-caption {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.ep-half-left {
+  clip-path: polygon(0 0, 53.6% 0, 45.6% 20%, 53.6% 40%, 45.6% 60%, 53.6% 80%, 45.6% 100%, 0 100%);
+  z-index: 2;
+}
+
+.ep-half-right {
+  clip-path: polygon(54.4% 0, 100% 0, 100% 100%, 46.4% 100%, 54.4% 80%, 46.4% 60%, 54.4% 40%, 46.4% 20%);
+  z-index: 3;
+}
+
+/* 3-Lead Zig-Zag Split Geometry (e.g. Cultural Team) */
+.ep-tri-0 {
+  clip-path: polygon(0 0, 35.6% 0, 29.6% 20%, 35.6% 40%, 29.6% 60%, 35.6% 80%, 29.6% 100%, 0 100%);
+  z-index: 2;
+}
+
+.ep-tri-1 {
+  clip-path: polygon(36.4% 0, 69.6% 0, 63.6% 20%, 69.6% 40%, 63.6% 60%, 69.6% 80%, 63.6% 100%, 30.4% 100%, 36.4% 80%, 30.4% 60%, 36.4% 40%, 30.4% 20%);
+  z-index: 3;
+}
+
+.ep-tri-2 {
+  clip-path: polygon(70.4% 0, 100% 0, 100% 100%, 64.4% 100%, 70.4% 80%, 64.4% 60%, 70.4% 40%, 64.4% 20%);
+  z-index: 4;
+}
+
+/* Split Hover Focus (targets hovered/focused slice cleanly) */
+.ep-zigzag-stage.has-hover .ep-half-btn:not(.is-focused-slice) {
+  opacity: 0.48;
+}
+
+.ep-half-img-left {
+  position: absolute;
+  inset: 0;
+  width: 56%;
+  height: 100%;
+}
+
+.ep-half-img-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 56%;
+  height: 100%;
+}
+
+.ep-tri-img-0 {
+  position: absolute;
+  inset: 0;
+  width: 37%;
+  height: 100%;
+}
+
+.ep-tri-img-1 {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 29%;
+  width: 42%;
+  height: 100%;
+}
+
+.ep-tri-img-2 {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 37%;
+  height: 100%;
+}
+
+.ep-half-btn:hover .ep-half-photo,
+.ep-half-btn:focus-visible .ep-half-photo {
+  transform: scale(1.05);
+}
+
+.ep-half-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s var(--ep-ease);
+}
+
+.ep-half-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(5, 5, 5, 0.94) 0%,
+    rgba(5, 5, 5, 0.45) 45%,
+    rgba(5, 5, 5, 0.08) 100%
+  );
+  pointer-events: none;
+}
+
+.ep-half-caption-left {
+  position: absolute;
+  left: 12px;
+  bottom: 11px;
+  right: 52%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.ep-half-caption-right {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  left: 52%;
+  z-index: 5;
+  text-align: right;
+  pointer-events: none;
+}
+
+.ep-tri-caption-0 {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  right: 68%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.ep-tri-caption-1 {
+  position: absolute;
+  left: 33%;
+  right: 33%;
+  bottom: 10px;
+  z-index: 5;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ep-tri-caption-2 {
+  position: absolute;
+  left: 68%;
+  right: 10px;
+  bottom: 10px;
+  z-index: 5;
+  text-align: right;
+  pointer-events: none;
+}
+
+.ep-monogram-plate {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, rgba(0, 196, 255, 0.14), rgba(10, 10, 14, 0.96) 72%);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ep-curtain,
+  .ep-anagram,
+  .ep-word-inner,
+  .ep-faculty-card,
+  .ep-core-card,
+  .ep-half-btn,
+  .ep-half-photo {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .ep-word-inner {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+
+  .ep-curtain {
+    display: none;
+  }
+
+  .ep-anagram {
+    color: #ffffff;
+  }
+}

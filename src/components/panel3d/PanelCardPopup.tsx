@@ -21,6 +21,7 @@ export interface PopupMember extends MemberData {
 interface PanelCardPopupProps {
   member?: PopupMember | null;
   members?: PopupMember[] | null;
+  initialIndex?: number;
   cfg?: Partial<CardConfig> | null;
   onClose: () => void;
 }
@@ -28,6 +29,7 @@ interface PanelCardPopupProps {
 export default function PanelCardPopup({
   member,
   members,
+  initialIndex = 0,
   cfg,
   onClose,
 }: PanelCardPopupProps) {
@@ -48,7 +50,18 @@ export default function PanelCardPopup({
     return member ? [member] : [];
   }, [member, members]);
 
-  const [activeIdx, setActiveIdx] = useState(0);
+  const clampInitialIdx = Math.max(
+    0,
+    Math.min(allMembers.length - 1, Number.isFinite(initialIndex) ? initialIndex : 0),
+  );
+  const [activeIdx, setActiveIdx] = useState(clampInitialIdx);
+
+  useEffect(() => {
+    setActiveIdx(
+      Math.max(0, Math.min(allMembers.length - 1, Number.isFinite(initialIndex) ? initialIndex : 0)),
+    );
+  }, [initialIndex, member, members, allMembers.length]);
+
   const activeMember = allMembers[activeIdx] || allMembers[0] || member;
 
   const safeCfg = useMemo<CardConfig>(() => {

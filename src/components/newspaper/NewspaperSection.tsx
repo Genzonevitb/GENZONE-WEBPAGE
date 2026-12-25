@@ -153,7 +153,7 @@ export function NewspaperSection({ initialEvents }: NewspaperSectionProps) {
       data-newspaper-section="true"
       className="gz-news-section scroll-mt-14"
     >
-      <div className="gz-news-sheet" style={sheetVars}>
+      <div className="gz-news-sheet" data-newspaper-sheet="true" style={sheetVars}>
         <div className="gz-news-creases" aria-hidden="true" />
 
         <div className="gz-news-inner">
