@@ -18,6 +18,12 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_SCENE1_CONFIG } from "@/components/genzone/scene1/config";
+import {
+  NATIVE_TOUCH_SCROLL,
+  getStableViewportHeight,
+  isMobileTouchViewport,
+  shouldIgnoreMobileResize,
+} from "@/lib/mobileScrollStability";
 
 export type Scroll3DPreset = "fly-through" | "zoom-in" | "tunnel" | "subtle";
 export type Scroll3DMobileMode = "full" | "light" | "off";
@@ -320,16 +326,20 @@ export function Scroll3D({
     if (!trackEl) return;
     const measure = (force = false) => {
       const w = document.documentElement.clientWidth || window.innerWidth || 1440;
-      const vh = window.innerHeight || 900;
+      const rawVh = window.innerHeight || 900;
       const m = trackMetricsRef.current;
-      if (!force && m.lastW > 0 && w < 768 && Math.abs(w - m.lastW) < 4 && Math.abs(vh - m.lastH) < m.lastH * 0.16) {
+      if (!force && shouldIgnoreMobileResize(m.lastW, m.lastH, w, rawVh)) {
         return;
       }
+      if (!force && !NATIVE_TOUCH_SCROLL && m.lastW > 0 && w < 768 && Math.abs(w - m.lastW) < 4 && Math.abs(rawVh - m.lastH) < m.lastH * 0.16) {
+        return;
+      }
+      const vh = NATIVE_TOUCH_SCROLL && isMobileTouchViewport() ? getStableViewportHeight(1) : rawVh;
       const r = trackEl.getBoundingClientRect();
       m.top = r.top + window.scrollY;
       m.maxScroll = Math.max(1, r.height - vh);
       m.lastW = w;
-      m.lastH = vh;
+      m.lastH = rawVh;
       maxScrollPx.set(m.maxScroll);
     };
     let prevRawP = -1;
@@ -523,7 +533,7 @@ export function Scroll3D({
         id="gz-shared-webgl-host"
         data-scene1-canvas-host="true"
         aria-hidden="true"
-        className="scene1-canvas-host pointer-events-none fixed inset-x-0 top-0 z-[1] h-[100dvh] w-full overflow-hidden"
+        className="scene1-canvas-host pointer-events-none fixed inset-x-0 top-0 z-[1] gz-vh-100 w-full overflow-hidden"
       />
       {children}
     </Scroll3DContext.Provider>
@@ -551,8 +561,7 @@ export function Scroll3DTrack({
         <span
           id={id}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 w-px"
-          style={{ height: active ? "calc(100% - 100dvh)" : "100%" }}
+          className={`pointer-events-none absolute top-0 left-0 w-px ${active ? "gz-emerge-spacer-active" : "h-full"}`}
         />
       )}
       {children}
@@ -579,8 +588,8 @@ export function Scroll3DStage({
   const clipPosClass = preview
     ? "pointer-events-none relative z-20 h-full w-full overflow-clip"
     : active
-      ? "pointer-events-none sticky top-0 z-20 h-[100dvh] w-full overflow-clip"
-      : "pointer-events-none relative z-20 h-[100dvh] min-h-[100dvh] w-full overflow-clip";
+      ? "pointer-events-none sticky top-0 z-20 gz-vh-100 w-full overflow-clip"
+      : "pointer-events-none relative z-20 gz-vh-100 gz-min-vh-100 w-full overflow-clip";
 
   return (
     <div data-scroll3d-clip="true" className={clipPosClass}>
@@ -679,7 +688,7 @@ export function Scroll3DEmerge({
       >
         <div
           aria-hidden="true"
-          className="scene1-handoff-glow pointer-events-none absolute inset-x-0 top-0 z-0 h-[100dvh] opacity-60"
+          className="scene1-handoff-glow pointer-events-none absolute inset-x-0 top-0 z-0 gz-vh-100 opacity-60"
         />
         <div className="relative z-10">{children}</div>
       </motion.div>
@@ -697,7 +706,7 @@ export function Scroll3DEmerge({
       className={
         preview
           ? `pointer-events-none absolute inset-0 z-10 flex items-center justify-center ${className ?? ""}`
-          : `relative z-10 -mt-[100dvh] ${className ?? ""}`
+          : `relative z-10 gz-mt-neg-vh-100 ${className ?? ""}`
       }
       style={{
         visibility: progress.get() < REVEAL_START - 0.03 ? "hidden" : "visible",
@@ -717,7 +726,7 @@ export function Scroll3DEmerge({
           <motion.div
             aria-hidden="true"
             data-scene1-handoff-glow="true"
-            className="scene1-handoff-glow pointer-events-none absolute inset-x-0 top-0 z-0 h-[100dvh]"
+            className="scene1-handoff-glow pointer-events-none absolute inset-x-0 top-0 z-0 gz-vh-100"
             style={{ opacity: glowOpacity }}
           />
           <div className="relative z-10">{children}</div>

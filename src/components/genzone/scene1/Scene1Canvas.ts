@@ -21,6 +21,12 @@ import { loadAndSampleLogo, mulberry32 } from "./logoSampler";
 import { createCorridorScene, type CorridorQualityOverride } from "./corridor";
 import { sampleHeroTextSnapshot, type TextSnapshotInput } from "./textSampler";
 import {
+  NATIVE_TOUCH_SCROLL,
+  getStableViewportHeight,
+  isMobileTouchViewport,
+  shouldIgnoreMobileResize,
+} from "@/lib/mobileScrollStability";
+import {
   DECOR_FRAG,
   DECOR_VERT,
   LOGO_QUAD_FRAG,
@@ -530,7 +536,10 @@ export async function mountScene1Engine(
 
   const updateViewportMetrics = () => {
     vw = container.clientWidth || window.innerWidth || 1440;
-    vh = container.clientHeight || window.innerHeight || 900;
+    vh =
+      NATIVE_TOUCH_SCROLL && isMobileTouchViewport()
+        ? getStableViewportHeight(1)
+        : (container.clientHeight || window.innerHeight || 900);
     const dpr = getEffectiveDpr();
     const targetBufW = Math.max(1, Math.round(vw * dpr));
     const targetBufH = Math.max(1, Math.round(vh * dpr));
@@ -1321,9 +1330,13 @@ export async function mountScene1Engine(
   const scheduleViewportUpdate = (force = false) => {
     const nextW = container.clientWidth || window.innerWidth || 1440;
     const nextH = container.clientHeight || window.innerHeight || 900;
-    // Ignore mobile browser URL-bar height-only jitters (< 16% height change with unchanged width)
+    // Ignore mobile browser URL-bar height-only jitters (< 120px height change with unchanged width)
+    if (!force && shouldIgnoreMobileResize(lastSizedW, lastSizedH, nextW, nextH)) {
+      return;
+    }
     if (
       !force &&
+      !NATIVE_TOUCH_SCROLL &&
       lastSizedW > 0 &&
       nextW < 768 &&
       Math.abs(nextW - lastSizedW) < 4 &&
@@ -1336,8 +1349,8 @@ export async function mountScene1Engine(
       resizeTimer = null;
       updateViewportMetrics();
       lastSizedW = vw;
-      lastSizedH = vh;
-    }, 120);
+      lastSizedH = NATIVE_TOUCH_SCROLL && isMobileTouchViewport() ? nextH : vh;
+    }, 150);
   };
 
   const onResize = () => scheduleViewportUpdate(false);

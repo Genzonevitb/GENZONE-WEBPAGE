@@ -685,7 +685,7 @@ function EventDetailsPopup({
 
   // Focus trap
   useEffect(() => {
-    modalRef.current?.focus();
+    modalRef.current?.focus({ preventScroll: true });
   }, [event]);
 
   // Calendar .ics generator
@@ -1538,7 +1538,7 @@ function PanelMemberPopup({
 
   // Focus trap
   useEffect(() => {
-    modalRef.current?.focus();
+    modalRef.current?.focus({ preventScroll: true });
   }, [member]);
 
   // Touch swipe support

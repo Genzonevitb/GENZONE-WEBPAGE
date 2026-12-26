@@ -31,6 +31,24 @@
   }
 }
 
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"] .eg-track {
+    height: calc(var(--vh-stable, 1lvh) * 185);
+    margin-top: calc(var(--vh-stable, 1lvh) * -100);
+  }
+  html[data-native-touch-scroll="true"] .eg-sticky-stage,
+  html[data-native-touch-scroll="true"] .eg-stage0,
+  html[data-native-touch-scroll="true"] .eg-mobile-split-wrap,
+  html[data-native-touch-scroll="true"] .eg-stage1-fx,
+  html[data-native-touch-scroll="true"] .eg-stage2,
+  html[data-native-touch-scroll="true"] .eg-stage3 {
+    height: calc(var(--vh-stable, 1lvh) * 100);
+  }
+  html[data-native-touch-scroll="true"] .eg-gallery-spy-sentinel {
+    top: calc(var(--vh-stable, 1lvh) * 34);
+  }
+}
+
 .eg-sticky-stage {
   position: sticky;
   top: 0;

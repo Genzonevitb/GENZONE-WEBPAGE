@@ -7,6 +7,7 @@ import { useScroll3D } from "@/components/genzone/Scroll3D";
 import { DEFAULT_SCENE1_CONFIG, SCENE1_HEADLINE_ENABLED, type Scene1Tier } from "./config";
 import { buildTransparentLogoDataUrl, loadCorsImage } from "./logoSampler";
 import type { Scene1EngineHandle } from "./Scene1Canvas";
+import { shouldIgnoreMobileResize } from "@/lib/mobileScrollStability";
 import "./scene1.css";
 
 const DEFAULT_LINES = ["NOT ANOTHER", "CLUB. THIS IS", "GENZONE."];
@@ -682,13 +683,23 @@ export function Scene1Hero({
     void fontsReady.then(() => {
       if (!cancelled) schedule();
     });
-    window.addEventListener("resize", schedule);
+    let lastW = window.innerWidth || 1440;
+    let lastH = window.innerHeight || 900;
+    const onResize = () => {
+      const nw = window.innerWidth || 1440;
+      const nh = window.innerHeight || 900;
+      if (shouldIgnoreMobileResize(lastW, lastH, nw, nh)) return;
+      lastW = nw;
+      lastH = nh;
+      if (!cancelled) schedule();
+    };
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
       const win = window as Window & { cancelIdleCallback?: (id: number) => void };
       if (idleId !== null && win.cancelIdleCallback) win.cancelIdleCallback(idleId);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("resize", onResize);
     };
   }, [assembled, fallbackMode, sendTextSnapshot]);
 
@@ -713,7 +724,7 @@ export function Scene1Hero({
       data-scene1-tier={tier}
       data-scene1-assembled={assembled ? "true" : "false"}
       data-scene1-fallback={fallbackMode ? "true" : "false"}
-      className="relative h-full min-h-[100dvh] w-full overflow-hidden"
+      className="relative h-full gz-min-vh-100 w-full overflow-hidden"
       style={rootVars}
     >
       {/* Fallback mode (reduced motion or WebGL2 unavailable) renders corridor poster instead of solid black */}

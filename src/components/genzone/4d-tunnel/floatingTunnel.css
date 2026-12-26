@@ -13,6 +13,13 @@ html [data-scene2-mode="floating-tunnel"].s2-tunnel-track {
   }
 }
 
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"] [data-scene2-mode="floating-tunnel"].s2-tunnel-track {
+    height: calc(var(--vh-stable, 1lvh) * 500);
+    margin-bottom: calc(var(--vh-stable, 1lvh) * -19);
+  }
+}
+
 [data-scene2-mode="floating-tunnel"] .ft-sticky-stage {
   opacity: 0;
   visibility: hidden;

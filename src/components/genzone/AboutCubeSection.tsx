@@ -308,7 +308,7 @@ export function AboutCubeSection() {
     velocityRef.current = 0;
 
     requestAnimationFrame(() => {
-      returnFocusElRef.current?.focus();
+      returnFocusElRef.current?.focus({ preventScroll: true });
     });
   }, []);
 

@@ -3,6 +3,13 @@ import { Calendar, Home, Images, MessageSquare, Sparkles, Users } from "lucide-r
 import { Dock, DockIcon, DockItem, DockLabel } from "@/components/ui/dock";
 import { navItems } from "@/content/genzone";
 import { useSiteConfig } from "@/lib/config-context";
+import {
+  NATIVE_TOUCH_SCROLL,
+  getStableViewportHeight,
+  isMobileTouchViewport,
+  markProgrammaticScrollIntent,
+  registerCancellableSmoothScroll,
+} from "@/lib/mobileScrollStability";
 
 const NAV_ICONS: Record<(typeof navItems)[number]["id"], typeof Home> = {
   home: Home,
@@ -40,7 +47,7 @@ export function Nav() {
     const syncSpy = () => {
       const emergeEl = document.querySelector<HTMLElement>('[data-scroll3d-emerge="true"]');
       const homeActive = emergeEl ? emergeEl.dataset["emergeActive"] !== "true" : true;
-      const mid = window.innerHeight * 0.48;
+      const mid = NATIVE_TOUCH_SCROLL ? getStableViewportHeight(0.48) : window.innerHeight * 0.48;
       let picked: string | null = null;
       for (const n of navItems) {
         if (n.id === "about" && emergeEl && homeActive) continue;
@@ -75,19 +82,35 @@ export function Nav() {
   const scrollToSection = (e: React.MouseEvent<HTMLElement>, id: string) => {
     e.preventDefault();
     setActive(id);
+    if (NATIVE_TOUCH_SCROLL) {
+      markProgrammaticScrollIntent(`nav:${id}`);
+      registerCancellableSmoothScroll(() => {
+        window.scrollTo({ top: window.scrollY, behavior: "instant" as ScrollBehavior });
+      });
+    }
     if (id === "about") {
       const emergeEl = document.querySelector<HTMLElement>('[data-scroll3d-emerge="true"]');
       if (emergeEl) {
         const y = emergeEl.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: y, behavior: "smooth" });
-        window.history.replaceState(null, "", "#about");
+        if (!NATIVE_TOUCH_SCROLL || !isMobileTouchViewport()) {
+          window.history.replaceState(null, "", "#about");
+        }
         return;
       }
     }
     const target = document.getElementById(id);
     if (target) {
-      target.scrollIntoView({ behavior: "smooth" });
-      window.history.replaceState(null, "", `#${id}`);
+      if (NATIVE_TOUCH_SCROLL) {
+        const scrollMt = parseFloat(getComputedStyle(target).scrollMarginTop || "0") || 0;
+        const y = Math.max(0, target.getBoundingClientRect().top + window.scrollY - scrollMt);
+        window.scrollTo({ top: y, behavior: "smooth" });
+      } else {
+        target.scrollIntoView({ behavior: "smooth" });
+      }
+      if (!NATIVE_TOUCH_SCROLL || !isMobileTouchViewport()) {
+        window.history.replaceState(null, "", `#${id}`);
+      }
     }
   };
 

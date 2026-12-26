@@ -150,6 +150,59 @@
   }
 }
 
+/* NATIVE_TOUCH_SCROLL: prevent viewport-height teleports, content-visibility height jumps, & pull-backs on touch/mobile */
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"],
+  html[data-native-touch-scroll="true"] body {
+    overflow-anchor: auto;
+    overscroll-behavior-y: none;
+    scroll-behavior: auto;
+  }
+
+  html[data-native-touch-scroll="true"] #gallery,
+  html[data-native-touch-scroll="true"] #panel,
+  html[data-native-touch-scroll="true"] #feedback,
+  html[data-native-touch-scroll="true"] footer {
+    content-visibility: visible;
+    contain-intrinsic-size: auto;
+    overflow-anchor: auto;
+  }
+
+  html[data-native-touch-scroll="true"] footer {
+    min-height: auto;
+    padding-bottom: max(40px, calc(env(safe-area-inset-bottom, 0px) + 24px));
+  }
+}
+
+/* Stable viewport-height helpers (desktop keeps 100dvh; mobile/touch under NATIVE_TOUCH_SCROLL locks to --vh-stable) */
+.gz-vh-100 {
+  height: 100dvh;
+}
+.gz-min-vh-100 {
+  min-height: 100dvh;
+}
+.gz-mt-neg-vh-100 {
+  margin-top: -100dvh;
+}
+.gz-emerge-spacer-active {
+  height: calc(100% - 100dvh);
+}
+
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"] .gz-vh-100 {
+    height: calc(var(--vh-stable, 1lvh) * 100);
+  }
+  html[data-native-touch-scroll="true"] .gz-min-vh-100 {
+    min-height: calc(var(--vh-stable, 1lvh) * 100);
+  }
+  html[data-native-touch-scroll="true"] .gz-mt-neg-vh-100 {
+    margin-top: calc(var(--vh-stable, 1lvh) * -100);
+  }
+  html[data-native-touch-scroll="true"] .gz-emerge-spacer-active {
+    height: calc(100% - (var(--vh-stable, 1lvh) * 100));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }

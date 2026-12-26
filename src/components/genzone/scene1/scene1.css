@@ -43,6 +43,15 @@ html [data-scene2-section].s2-tunnel-track {
   }
 }
 
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"] .gz-hero-track {
+    height: calc(var(--vh-stable, 1lvh) * 260);
+  }
+  html[data-native-touch-scroll="true"] [data-scene2-section].s2-tunnel-track {
+    margin-top: calc(var(--vh-stable, 1lvh) * -172);
+  }
+}
+
 /* Keep Scene 2 DOM hidden before revealStart (0.55) scoped strictly to [data-scene2-section] (avoids full-document html style recalc) */
 [data-scene2-section][data-hero-before-reveal="true"] .s2-tunnel-world,
 [data-scene2-section][data-hero-before-reveal="true"] .s2-mobile-hud-safe,

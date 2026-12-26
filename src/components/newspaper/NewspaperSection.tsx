@@ -123,7 +123,7 @@ export function NewspaperSection({ initialEvents }: NewspaperSectionProps) {
     setActiveStorySlug(null);
     updateStoryUrl(null);
     requestAnimationFrame(() => {
-      openerRef.current?.focus();
+      openerRef.current?.focus({ preventScroll: true });
     });
   }, [updateStoryUrl]);
 

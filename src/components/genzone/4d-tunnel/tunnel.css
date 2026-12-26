@@ -31,6 +31,16 @@
   }
 }
 
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"] .gz-hero-track {
+    height: calc(var(--vh-stable, 1lvh) * 340);
+  }
+  html[data-native-touch-scroll="true"] .s2-tunnel-track {
+    height: calc(var(--vh-stable, 1lvh) * 640);
+    margin-top: calc(var(--vh-stable, 1lvh) * -253.6);
+  }
+}
+
 .s2-tunnel-world {
   transform-style: preserve-3d;
   will-change: transform;

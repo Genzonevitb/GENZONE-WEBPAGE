@@ -49,6 +49,22 @@
   max-width: 18ch;
 }
 
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"] .ep-section {
+    padding: clamp(0.5rem, calc(var(--vh-stable, 1lvh) * 1.4), 1.25rem) clamp(1.1rem, 4vw, 4rem) clamp(3rem, calc(var(--vh-stable, 1lvh) * 6), 4.5rem);
+  }
+  html[data-native-touch-scroll="true"] .ep-top-bridge {
+    margin-bottom: clamp(0.75rem, calc(var(--vh-stable, 1lvh) * 1.6), 1.2rem);
+  }
+  html[data-native-touch-scroll="true"] .ep-panel-hero {
+    padding-bottom: clamp(1.35rem, calc(var(--vh-stable, 1lvh) * 2.8), 2.15rem);
+    margin-bottom: clamp(1.85rem, calc(var(--vh-stable, 1lvh) * 3.6), 2.85rem);
+  }
+  html[data-native-touch-scroll="true"] .ep-group {
+    margin-bottom: clamp(4rem, calc(var(--vh-stable, 1lvh) * 8), 6.5rem);
+  }
+}
+
 .ep-word-mask {
   display: inline-block;
   overflow: hidden;
@@ -78,6 +94,12 @@
 
 .ep-panel-hero.is-settled .ep-word-inner {
   will-change: auto;
+}
+
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+  html[data-native-touch-scroll="true"] .ep-group-bar {
+    margin-bottom: clamp(1.5rem, calc(var(--vh-stable, 1lvh) * 3.2), 2.5rem);
+  }
 }
 
 .ep-hero-accent-word:not(.is-settled) {

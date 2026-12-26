@@ -53,7 +53,7 @@ function InsideTVReader({
   const total = messages.length;
 
   useEffect(() => {
-    closeBtnRef.current?.focus();
+    closeBtnRef.current?.focus({ preventScroll: true });
   }, [activeIndex]);
 
   useEffect(() => {
@@ -504,7 +504,7 @@ export function TVCarousel({
   const handleCloseReader = useCallback(() => {
     setReaderIndex(null);
     requestAnimationFrame(() => {
-      returnFocusRef.current?.focus();
+      returnFocusRef.current?.focus({ preventScroll: true });
     });
   }, []);
 

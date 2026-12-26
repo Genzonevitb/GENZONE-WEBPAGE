@@ -5,6 +5,14 @@ import { supabase } from "@/lib/supabase";
 import { useSiteConfig } from "@/lib/config-context";
 import { sortVisibleVoices, type AboutVoiceMessage } from "@/content/aboutVoices";
 import {
+  NATIVE_TOUCH_SCROLL,
+  getStableViewportHeight,
+  isMobileTouchViewport,
+  markProgrammaticScrollIntent,
+  registerCancellableSmoothScroll,
+  shouldIgnoreMobileResize,
+} from "@/lib/mobileScrollStability";
+import {
   DEFAULT_SCENE2_CARDS,
   DEFAULT_SCENE2_TESTIMONIALS,
   type Scene2InfoCard,
@@ -446,8 +454,14 @@ export function FloatingTunnelStage() {
       const pScroll = clampedBeat >= maxBeatIndex ? 0.945 : frac * TV_DWELL_FRAC;
       const rect = sec.getBoundingClientRect();
       const top = rect.top + window.scrollY;
-      const vh = window.innerHeight || liveRef.current.viewportH;
+      const vh = NATIVE_TOUCH_SCROLL ? getStableViewportHeight(1) : (window.innerHeight || liveRef.current.viewportH);
       const maxScroll = Math.max(1, sec.offsetHeight - vh);
+      if (NATIVE_TOUCH_SCROLL) {
+        markProgrammaticScrollIntent(`tunnel-beat:${clampedBeat}`);
+        registerCancellableSmoothScroll(() => {
+          window.scrollTo({ top: window.scrollY, behavior: "instant" as ScrollBehavior });
+        });
+      }
       window.scrollTo({
         top: Math.round(top + pScroll * maxScroll),
         behavior: "smooth",
@@ -465,11 +479,16 @@ export function FloatingTunnelStage() {
     const measureBounds = (force = false) => {
       const nextW = document.documentElement.clientWidth || window.innerWidth || 1440;
       const rawH = window.innerHeight || 900;
-      const isTouch =
-        nextW < 768 ||
-        (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+      if (!force && shouldIgnoreMobileResize(bounds.lastW, bounds.lastH, nextW, rawH)) {
+        return;
+      }
+      const isTouch = NATIVE_TOUCH_SCROLL
+        ? isMobileTouchViewport()
+        : nextW < 768 ||
+          (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
       if (
         !force &&
+        !NATIVE_TOUCH_SCROLL &&
         isTouch &&
         bounds.lastW > 0 &&
         Math.abs(nextW - bounds.lastW) <= 2 &&
@@ -477,15 +496,18 @@ export function FloatingTunnelStage() {
       ) {
         return;
       }
-      const stableH =
-        force || !isTouch || Math.abs(nextW - bounds.lastW) > 2 ? rawH : Math.max(bounds.lastH, rawH);
+      const stableH = NATIVE_TOUCH_SCROLL
+        ? getStableViewportHeight(1)
+        : force || !isTouch || Math.abs(nextW - bounds.lastW) > 2
+          ? rawH
+          : Math.max(bounds.lastH, rawH);
       const r = sec.getBoundingClientRect();
       bounds.top = r.top + window.scrollY;
       bounds.maxScroll = Math.max(1, sec.offsetHeight - stableH);
       bounds.lastW = nextW;
-      bounds.lastH = stableH;
+      bounds.lastH = NATIVE_TOUCH_SCROLL ? rawH : stableH;
       liveRef.current.viewportW = nextW;
-      liveRef.current.viewportH = rawH;
+      liveRef.current.viewportH = stableH;
     };
 
     const syncScroll = () => {
@@ -993,9 +1015,17 @@ export function FloatingTunnelStage() {
     };
     wakeLoopRef.current = startLoop;
 
+    let prevEngineW = 0;
+    let prevEngineH = 0;
     const onResize = () => {
       const vw = container.clientWidth || window.innerWidth || 1440;
-      const vh = Math.max(1, container.clientHeight || window.innerHeight || 900);
+      const rawVh = Math.max(1, container.clientHeight || window.innerHeight || 900);
+      if (shouldIgnoreMobileResize(prevEngineW, prevEngineH, vw, rawVh)) {
+        return;
+      }
+      prevEngineW = vw;
+      prevEngineH = rawVh;
+      const vh = NATIVE_TOUCH_SCROLL ? getStableViewportHeight(1) : rawVh;
       liveRef.current.viewportW = vw;
       liveRef.current.viewportH = vh;
       engine?.resize(vw, vh);
@@ -1082,7 +1112,7 @@ export function FloatingTunnelStage() {
       <div ref={entryPortalRingRef} className="ft-entry-portal-ring" aria-hidden="true" />
 
       {/* Pinned sticky 100dvh interactive tunnel viewport */}
-      <div ref={stickyStageRef} className="ft-sticky-stage sticky top-0 h-[100dvh] w-full overflow-hidden">
+      <div ref={stickyStageRef} className="ft-sticky-stage sticky top-0 gz-vh-100 w-full overflow-hidden">
         {/* Full-bleed Three.js connected pipe canvas */}
         <div ref={webglContainerRef} className="ft-webgl-container" aria-hidden="true" />
 

@@ -298,7 +298,7 @@ export function AboutVoicesStrip() {
   const handleCloseModal = useCallback(() => {
     setModalIndex(null);
     requestAnimationFrame(() => {
-      returnFocusElRef.current?.focus();
+      returnFocusElRef.current?.focus({ preventScroll: true });
     });
   }, []);
 

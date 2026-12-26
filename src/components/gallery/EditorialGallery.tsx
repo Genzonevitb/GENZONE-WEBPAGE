@@ -10,6 +10,14 @@ import {
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "motion/react";
 import type { GalleryAlbum, GalleryPhoto } from "./GalleryShowcase";
+import {
+  NATIVE_TOUCH_SCROLL,
+  getStableViewportHeight,
+  isMobileTouchViewport,
+  markProgrammaticScrollIntent,
+  registerCancellableSmoothScroll,
+  shouldIgnoreMobileResize,
+} from "@/lib/mobileScrollStability";
 import "./editorialGallery.css";
 
 export interface EditorialDbPhoto {
@@ -548,19 +556,36 @@ export function EditorialGallery({
     return sanitizeImageUrl(raw) || generateEditorialFallback(0, activeAlbum?.title || "GENZONE");
   }, [activeAlbum, activeWallPhotos, allAdminGalleryItems]);
 
+  const splitTapStartRef = useRef<{ x: number; y: number; moved: boolean }>({
+    x: 0,
+    y: 0,
+    moved: false,
+  });
+
   // Helper: engage and auto-play the 3.5s newspaper-to-album transition if clicked directly
   const triggerEnterGallery = useCallback(() => {
+    if (NATIVE_TOUCH_SCROLL && splitTapStartRef.current.moved) {
+      splitTapStartRef.current.moved = false;
+      return;
+    }
     const track = trackRef.current;
     if (!track || typeof window === "undefined") return;
     const rect = track.getBoundingClientRect();
     const top = rect.top + window.scrollY;
-    const maxS = Math.max(1, track.offsetHeight - (window.innerHeight || 900));
+    const vh = NATIVE_TOUCH_SCROLL ? getStableViewportHeight(1) : (window.innerHeight || 900);
+    const maxS = Math.max(1, track.offsetHeight - vh);
     const rt = runtimeRef.current;
     rt.completedFromAbove = true;
     rt.autoSeqActive = !reduceMotion;
     if (reduceMotion) rt.seqProgress = 1;
     const targetY = Math.round(top + Math.min(maxS * 0.45, 160));
     if (window.scrollY < top + 12) {
+      if (NATIVE_TOUCH_SCROLL) {
+        markProgrammaticScrollIntent("gallery:enter");
+        registerCancellableSmoothScroll(() => {
+          window.scrollTo({ top: window.scrollY, behavior: "instant" as ScrollBehavior });
+        });
+      }
       window.scrollTo({
         top: targetY,
         behavior: reduceMotion ? "instant" : "smooth",
@@ -717,10 +742,14 @@ export function EditorialGallery({
     const measure = (force = false) => {
       const rawH = window.innerHeight || 900;
       const nextW = document.documentElement.clientWidth || window.innerWidth || 1440;
-      const isTouchMob = nextW < 768 || !isFinePointer;
+      if (!force && shouldIgnoreMobileResize(bounds.lastW, bounds.lastH, nextW, rawH)) {
+        return;
+      }
+      const isTouchMob = NATIVE_TOUCH_SCROLL ? isMobileTouchViewport() : nextW < 768 || !isFinePointer;
       // Ignore Android/iOS URL-bar height changes (< 120px) during scroll
       if (
         !force &&
+        !NATIVE_TOUCH_SCROLL &&
         isTouchMob &&
         bounds.lastW > 0 &&
         Math.abs(nextW - bounds.lastW) <= 2 &&
@@ -729,15 +758,16 @@ export function EditorialGallery({
         return;
       }
       const r = track.getBoundingClientRect();
-      const stableH =
-        force || !isTouchMob || Math.abs(nextW - bounds.lastW) > 2
+      const stableH = NATIVE_TOUCH_SCROLL
+        ? getStableViewportHeight(1)
+        : force || !isTouchMob || Math.abs(nextW - bounds.lastW) > 2
           ? rawH
           : Math.max(bounds.lastH, rawH);
       bounds.top = r.top + window.scrollY;
       bounds.vh = stableH;
       bounds.vw = nextW;
       bounds.lastW = nextW;
-      bounds.lastH = stableH;
+      bounds.lastH = NATIVE_TOUCH_SCROLL ? rawH : stableH;
       bounds.maxScroll = Math.max(1, track.offsetHeight - stableH);
 
       const sheet = getOrigSheet();
@@ -1281,6 +1311,15 @@ export function EditorialGallery({
           {/* Mobile Horizontal Fold Split across the original newspaper */}
           <div
             className="eg-mobile-split-wrap"
+            onPointerDown={(e) => {
+              splitTapStartRef.current = { x: e.clientX, y: e.clientY, moved: false };
+            }}
+            onPointerMove={(e) => {
+              const s = splitTapStartRef.current;
+              if (!s.moved && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8) {
+                s.moved = true;
+              }
+            }}
             onClick={triggerEnterGallery}
           >
             <div ref={mobileTopRef} className="eg-orig-mobile-half eg-orig-mobile-top">
