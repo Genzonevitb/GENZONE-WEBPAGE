@@ -266,6 +266,8 @@ export function EditorialGallery({
     let syncTimer: number | null = null;
     let mo: MutationObserver | null = null;
     let roSheet: ResizeObserver | null = null;
+    let lastCloneSig = "";
+    let lastBoxSig = "";
 
     const performCloneSync = () => {
       const sheet = document.querySelector<HTMLElement>('[data-newspaper-sheet="true"]');
@@ -278,21 +280,33 @@ export function EditorialGallery({
       const widthPx = `${Math.round(sRect.width)}px`;
       const heightPx = `${Math.round(sheet.offsetHeight)}px`;
       const bottomPx = `${Math.max(0, Math.round(secRect.bottom - sRect.bottom))}px`;
+      const boxSig = `${leftPx}|${widthPx}|${heightPx}|${bottomPx}`;
 
-      [newspaperStageRef.current, mobileTopAnchorRef.current, mobileBotAnchorRef.current].forEach(
-        (box) => {
+      if (boxSig !== lastBoxSig) {
+        lastBoxSig = boxSig;
+        const targets = isMobileView
+          ? [mobileTopAnchorRef.current, mobileBotAnchorRef.current]
+          : [newspaperStageRef.current];
+        targets.forEach((box) => {
           if (!box) return;
           box.style.left = leftPx;
           box.style.width = widthPx;
           box.style.height = heightPx;
           box.style.bottom = bottomPx;
-        },
-      );
+        });
+      }
 
-      cloneNewspaperSheetInto(origLeftHostRef.current, sheet);
-      cloneNewspaperSheetInto(origRightHostRef.current, sheet);
-      cloneNewspaperSheetInto(origMobileTopHostRef.current, sheet);
-      cloneNewspaperSheetInto(origMobileBotHostRef.current, sheet);
+      const cloneSig = `${isMobileView ? "m" : "d"}|${widthPx}|${heightPx}|${sheet.childElementCount}|${sheet.textContent?.length ?? 0}`;
+      if (cloneSig === lastCloneSig) return;
+      lastCloneSig = cloneSig;
+
+      if (isMobileView) {
+        cloneNewspaperSheetInto(origMobileTopHostRef.current, sheet);
+        cloneNewspaperSheetInto(origMobileBotHostRef.current, sheet);
+      } else {
+        cloneNewspaperSheetInto(origLeftHostRef.current, sheet);
+        cloneNewspaperSheetInto(origRightHostRef.current, sheet);
+      }
     };
 
     const scheduleSync = () => {
@@ -300,7 +314,7 @@ export function EditorialGallery({
       syncTimer = window.setTimeout(() => {
         syncTimer = null;
         performCloneSync();
-      }, 60);
+      }, 120);
     };
 
     performCloneSync();
@@ -312,7 +326,9 @@ export function EditorialGallery({
     }
     if (section && typeof MutationObserver !== "undefined") {
       mo = new MutationObserver((mutations) => {
-        const externalMutation = mutations.some((m) => m.attributeName !== "style");
+        const externalMutation = mutations.some(
+          (m) => m.type === "childList" || m.type === "characterData",
+        );
         if (externalMutation) scheduleSync();
       });
       mo.observe(section, { childList: true, subtree: true, characterData: true });
@@ -691,17 +707,38 @@ export function EditorialGallery({
       maxScroll: 1,
       vw: window.innerWidth || 1440,
       vh: window.innerHeight || 900,
+      lastW: 0,
+      lastH: 0,
     };
 
     const getOrigSheet = () =>
       document.querySelector<HTMLElement>('[data-newspaper-sheet="true"]');
 
-    const measure = () => {
+    const measure = (force = false) => {
+      const rawH = window.innerHeight || 900;
+      const nextW = document.documentElement.clientWidth || window.innerWidth || 1440;
+      const isTouchMob = nextW < 768 || !isFinePointer;
+      // Ignore Android/iOS URL-bar height changes (< 120px) during scroll
+      if (
+        !force &&
+        isTouchMob &&
+        bounds.lastW > 0 &&
+        Math.abs(nextW - bounds.lastW) <= 2 &&
+        Math.abs(rawH - bounds.lastH) < 120
+      ) {
+        return;
+      }
       const r = track.getBoundingClientRect();
+      const stableH =
+        force || !isTouchMob || Math.abs(nextW - bounds.lastW) > 2
+          ? rawH
+          : Math.max(bounds.lastH, rawH);
       bounds.top = r.top + window.scrollY;
-      bounds.vh = window.innerHeight || 900;
-      bounds.vw = document.documentElement.clientWidth || window.innerWidth || 1440;
-      bounds.maxScroll = Math.max(1, track.offsetHeight - bounds.vh);
+      bounds.vh = stableH;
+      bounds.vw = nextW;
+      bounds.lastW = nextW;
+      bounds.lastH = stableH;
+      bounds.maxScroll = Math.max(1, track.offsetHeight - stableH);
 
       const sheet = getOrigSheet();
       const section = document.querySelector<HTMLElement>('[data-newspaper-section="true"]');
@@ -712,45 +749,41 @@ export function EditorialGallery({
         const widthPx = `${Math.round(sRect.width)}px`;
         const heightPx = `${Math.round(sheet.offsetHeight)}px`;
         const bottomPx = `${Math.max(0, Math.round(secRect.bottom - sRect.bottom))}px`;
-        [newspaperStageRef.current, mobileTopAnchorRef.current, mobileBotAnchorRef.current].forEach(
-          (box) => {
-            if (!box) return;
-            box.style.left = leftPx;
-            box.style.width = widthPx;
-            box.style.height = heightPx;
-            box.style.bottom = bottomPx;
-          },
-        );
+        const targets = isMobileView
+          ? [mobileTopAnchorRef.current, mobileBotAnchorRef.current]
+          : [newspaperStageRef.current];
+        targets.forEach((box) => {
+          if (!box) return;
+          box.style.left = leftPx;
+          box.style.width = widthPx;
+          box.style.height = heightPx;
+          box.style.bottom = bottomPx;
+        });
       }
     };
 
-    const syncStickyEngagement = (pVal: number) => {
-      const overscrollUp = Math.max(0, bounds.top - window.scrollY);
-      const engaged = window.scrollY >= bounds.top - 1 || pVal > 0.002;
+    const syncStickyEngagement = () => {
+      const y = window.scrollY;
+      const engagedAbove = y >= bounds.top - 1;
+      const pastGalleryStage = y > bounds.top + bounds.maxScroll + bounds.vh + 40;
+      const visibleOnScreen = engagedAbove && !pastGalleryStage;
+      const interactiveZone = engagedAbove && y <= bounds.top + bounds.maxScroll + 20;
 
       if (stickyStageRef.current) {
-        stickyStageRef.current.style.visibility = engaged ? "visible" : "hidden";
-        stickyStageRef.current.style.pointerEvents = engaged ? "auto" : "none";
+        stickyStageRef.current.style.visibility = visibleOnScreen ? "visible" : "hidden";
+        stickyStageRef.current.style.pointerEvents = interactiveZone ? "auto" : "none";
       }
       const origSheet = getOrigSheet();
       if (origSheet) {
-        origSheet.style.opacity = engaged ? "0" : "1";
-        origSheet.style.pointerEvents = engaged ? "none" : "";
+        origSheet.style.opacity = engagedAbove ? "0" : "1";
+        origSheet.style.pointerEvents = engagedAbove ? "none" : "";
       }
-      if (stage0Ref.current) {
-        stage0Ref.current.style.transform =
-          engaged && overscrollUp > 0 && overscrollUp <= 24
-            ? `translate3d(0, ${overscrollUp.toFixed(1)}px, 0)`
-            : "";
+      if (stage0Ref.current && stage0Ref.current.style.transform) {
+        stage0Ref.current.style.transform = "";
       }
     };
 
     const syncScroll = () => {
-      const r = track.getBoundingClientRect();
-      bounds.top = r.top + window.scrollY;
-      bounds.vh = window.innerHeight || 900;
-      bounds.maxScroll = Math.max(1, track.offsetHeight - bounds.vh);
-
       const rt = runtimeRef.current;
       const y = window.scrollY;
       const triggerEnterY = bounds.top + 8;
@@ -784,7 +817,7 @@ export function EditorialGallery({
         }
       }
 
-      syncStickyEngagement(rt.seqProgress);
+      syncStickyEngagement();
 
       const overscroll = Math.max(0, y - (bounds.top + bounds.maxScroll));
       const exitRatio = clamp(overscroll / Math.max(120, bounds.vh * 0.42), 0, 1);
@@ -797,7 +830,7 @@ export function EditorialGallery({
       }
     };
 
-    measure();
+    measure(true);
     syncScroll();
 
     let rafId = 0;
@@ -824,7 +857,7 @@ export function EditorialGallery({
       }
       const p = rt.seqProgress;
 
-      syncStickyEngagement(p);
+      syncStickyEngagement();
 
       // 1) Original Newspaper Split Window: p = 0.00 -> 0.34
       const splitP = clamp(p / 0.34, 0, 1);
@@ -1070,9 +1103,19 @@ export function EditorialGallery({
       start();
     }
 
+    let resizeTimer: number | null = null;
+    let resizeRaf = 0;
     const onResize = () => {
-      measure();
-      syncScroll();
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        resizeTimer = null;
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          measure(false);
+          syncScroll();
+        });
+      }, 150);
     };
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
     ro?.observe(track);
@@ -1086,6 +1129,8 @@ export function EditorialGallery({
       stop();
       io?.disconnect();
       ro?.disconnect();
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
       window.removeEventListener("scroll", syncScroll);
       window.removeEventListener("resize", onResize);
       const liveSheet = getOrigSheet();

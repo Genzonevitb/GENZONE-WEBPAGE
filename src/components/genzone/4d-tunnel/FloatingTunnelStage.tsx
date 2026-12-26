@@ -510,14 +510,19 @@ export function FloatingTunnelStage() {
     };
 
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let roRaf = 0;
     const onResize = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
-        measureBounds(false);
-        measureHeadings();
-        syncScroll();
-      }, 120);
+        if (roRaf) cancelAnimationFrame(roRaf);
+        roRaf = requestAnimationFrame(() => {
+          roRaf = 0;
+          measureBounds(false);
+          measureHeadings();
+          syncScroll();
+        });
+      }, 150);
     };
 
     measureBounds(true);
@@ -532,6 +537,7 @@ export function FloatingTunnelStage() {
       window.removeEventListener("scroll", syncScroll);
       window.removeEventListener("resize", onResize);
       if (timer) clearTimeout(timer);
+      if (roRaf) cancelAnimationFrame(roRaf);
     };
   }, [maxBeatIndex, measureHeadings]);
 
@@ -594,12 +600,21 @@ export function FloatingTunnelStage() {
         } else if (openT <= 0.002) {
           if (prevOpenT !== 0) {
             prevOpenT = 0;
-            stageEl.style.position = "";
-            stageEl.style.top = "";
-            stageEl.style.left = "";
-            stageEl.style.right = "";
-            stageEl.style.width = "";
-            stageEl.style.zIndex = "";
+            if (preSticky) {
+              stageEl.style.position = "fixed";
+              stageEl.style.top = "0";
+              stageEl.style.left = "0";
+              stageEl.style.right = "0";
+              stageEl.style.width = "100%";
+              stageEl.style.zIndex = "18";
+            } else {
+              stageEl.style.position = "";
+              stageEl.style.top = "";
+              stageEl.style.left = "";
+              stageEl.style.right = "";
+              stageEl.style.width = "";
+              stageEl.style.zIndex = "";
+            }
             stageEl.style.pointerEvents = "none";
             stageEl.style.clipPath = "circle(0px at 50% 50%)";
             stageEl.style.opacity = "0";
@@ -1126,7 +1141,7 @@ export function FloatingTunnelStage() {
           </div>
 
           {/* Cardless Floating Story & Panel Leader Beats */}
-          <div className="absolute inset-0">
+          <div className="pointer-events-none absolute inset-0 h-full w-full">
             {narrative.beats.map((beat, idx) => {
               if (beat.kind !== "section" && beat.kind !== "leader") return null;
               return (

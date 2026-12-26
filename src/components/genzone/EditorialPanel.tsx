@@ -149,6 +149,17 @@ function AnagramText({
     }
     if (!active) return;
 
+    const isMobileCoarse =
+      typeof window !== "undefined" &&
+      (window.innerWidth <= 768 ||
+        (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches));
+    if (isMobileCoarse) {
+      // Skip multi-card rAF textContent churn on mobile scroll; keep fast color settle
+      if (spanRef.current) spanRef.current.textContent = text;
+      const timer = window.setTimeout(() => setSettled(true), Math.min(260, delayMs + 140));
+      return () => window.clearTimeout(timer);
+    }
+
     let rafId = 0;
     let timerId: number | null = null;
     let tick = 0;

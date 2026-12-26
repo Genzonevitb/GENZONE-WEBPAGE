@@ -524,7 +524,15 @@ export function TVCarousel({
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
-    const dist = Math.hypot(e.clientX - dragStartRef.current.x, e.clientY - dragStartRef.current.y);
+    const totalDx = e.clientX - dragStartRef.current.x;
+    const totalDy = e.clientY - dragStartRef.current.y;
+    // Allow vertical touch scroll on mobile without hijacking carousel offset
+    if (!dragMovedRef.current && Math.abs(totalDy) > Math.abs(totalDx) && Math.abs(totalDy) > DRAG_THRESHOLD_PX) {
+      draggingRef.current = false;
+      dragStartRef.current.pointerId = -1;
+      return;
+    }
+    const dist = Math.hypot(totalDx, totalDy);
     if (dist > DRAG_THRESHOLD_PX) {
       dragMovedRef.current = true;
     }
@@ -559,10 +567,11 @@ export function TVCarousel({
       data-s2tv-mode={reduceMotion ? "reduced" : "loop"}
       aria-roledescription="carousel"
       aria-label="Testimonials from the people behind GenZone"
-      className="relative h-full w-full overflow-hidden"
+      className="relative h-full w-full overflow-hidden touch-pan-y"
       style={{
         clipPath: "inset(0)",
         perspective: reduceMotion ? undefined : "820px",
+        touchAction: "pan-y",
       }}
       onMouseEnter={() => {
         hoveredRef.current = true;

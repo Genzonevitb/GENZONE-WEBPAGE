@@ -501,7 +501,7 @@ export function createFloatingTunnelEngine({
   const textures: THREE.Texture[] = [];
   const geometries: THREE.BufferGeometry[] = [dustGeom, emberGeom];
   const materials: THREE.Material[] = [dustMat, emberMat];
-  const tileW = isMobile ? 384 : 512;
+  const tileW = isMobile ? 256 : 512;
   const tileH = Math.round(tileW * (TILE_AXIAL_H / TILE_ARC_W));
   let isDisposed = false;
   let loadedPhotoKey = "";
@@ -548,10 +548,12 @@ export function createFloatingTunnelEngine({
         ctx.fillRect(0, 0, tileW, tileH);
 
         ctx.save();
-        ctx.filter = "saturate(0.70) contrast(0.92) brightness(0.62)";
+        if (!isMobile) {
+          ctx.filter = "saturate(0.70) contrast(0.92) brightness(0.62)";
+        }
         ctx.drawImage(img, dx, dy, dw, dh);
         ctx.filter = "none";
-        ctx.fillStyle = "rgba(14, 22, 30, 0.42)";
+        ctx.fillStyle = isMobile ? "rgba(14, 22, 30, 0.56)" : "rgba(14, 22, 30, 0.42)";
         ctx.fillRect(0, 0, tileW, tileH);
         ctx.restore();
 
@@ -711,6 +713,8 @@ export function createFloatingTunnelEngine({
 
   scene.add(portalGroup);
 
+  const paintTimers: number[] = [];
+
   return {
     setGalleryPhotos(urls: readonly string[]) {
       const clean = urls.filter((u) => typeof u === "string" && u.trim().length > 0);
@@ -718,9 +722,15 @@ export function createFloatingTunnelEngine({
       const nextKey = clean.join("|");
       if (nextKey === loadedPhotoKey) return;
       loadedPhotoKey = nextKey;
+      // Stagger texture canvas builds + WebGL uploads so mobile scrolling never freezes
       for (let i = 0; i < artworkMaterials.length; i += 1) {
+        const mat = artworkMaterials[i]!;
         const url = clean[i % clean.length]!;
-        paintPhotoOntoTile(artworkMaterials[i]!, url);
+        const delayMs = isMobile ? i * 55 : i * 24;
+        const tid = window.setTimeout(() => {
+          if (!isDisposed) paintPhotoOntoTile(mat, url);
+        }, delayMs);
+        paintTimers.push(tid);
       }
     },
     setTheme(isDarkMode: boolean) {
@@ -835,6 +845,8 @@ export function createFloatingTunnelEngine({
     },
     dispose() {
       isDisposed = true;
+      paintTimers.forEach((id) => window.clearTimeout(id));
+      paintTimers.length = 0;
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

@@ -19,12 +19,14 @@
   background-color: transparent;
   color: #ffffff;
   overflow-x: clip;
+  touch-action: pan-y;
   pointer-events: none;
   user-select: none;
 }
 
 @media (max-width: 768px) {
   .eg-track {
+    height: 185lvh;
     height: 185dvh;
   }
 }
@@ -36,6 +38,8 @@
   height: 100dvh;
   z-index: 20;
   overflow: hidden;
+  contain: layout style;
+  touch-action: pan-y;
   background-color: transparent;
   visibility: hidden;
   pointer-events: none;
@@ -61,6 +65,7 @@
   background-color: #0b0b0d;
   z-index: 24;
   overflow: hidden;
+  touch-action: pan-y;
   will-change: background-color, opacity, transform;
 }
 
@@ -156,6 +161,7 @@
   perspective: 1100px;
   perspective-origin: 50% 50%;
   overflow: hidden;
+  touch-action: pan-y;
   cursor: pointer;
 }
 
@@ -281,6 +287,8 @@
   background-color: var(--eg-bg-stage2);
   z-index: 20;
   overflow: hidden;
+  contain: layout style;
+  touch-action: pan-y;
   opacity: 0;
   pointer-events: none;
   will-change: opacity;
