@@ -115,8 +115,13 @@ function buildNarrativeStructure(
   messages: readonly AboutVoiceMessage[],
   editorialCopy: EditorialCopyBundle,
 ): { headings: ChapterHeadingCfg[]; beats: StoryBeat[]; portalBeatIndex: number } {
-  const primaryCards = cards.slice(0, 4);
-  const extraCards = cards.slice(4);
+  const filteredCards = cards.filter(
+    (c) =>
+      c.id !== "card-04" &&
+      !c.title.trim().toLowerCase().includes("genzone experience"),
+  );
+  const primaryCards = filteredCards.slice(0, 3);
+  const extraCards = filteredCards.slice(3);
   const beats: StoryBeat[] = [];
   const headings: ChapterHeadingCfg[] = [];
 
@@ -177,7 +182,7 @@ function buildNarrativeStructure(
       subtitle: card.teaser,
       headline: EDITORIAL_TYPE_ENABLED ? edSlide.subhead : meta.headlineFallback,
       body: card.body,
-      ...(idx === 3 && extraCards.length > 0 ? { extraCards } : {}),
+      ...(idx === primaryCards.length - 1 && extraCards.length > 0 ? { extraCards } : {}),
       title: card.title,
       category: EDITORIAL_TYPE_ENABLED ? `${num} ${edSlide.kickerLabel}` : `${num} · ${card.title.toUpperCase()}`,
       venue: meta.venue,
@@ -279,58 +284,36 @@ function FloatingTunnelFallback({
     >
       <div className="mx-auto max-w-4xl px-5 py-24 space-y-12">
         <div className="space-y-8">
-          {cards.map((c, idx) => {
-            const num = (c.number || String(idx + 1).padStart(2, "0")).trim();
-            const edSlide = ed.slides[idx] ?? ed.slides[0]!;
-            const accentKey = CHAPTER_ACCENTS[idx] ?? "cyan";
-            return (
-              <article key={c.id} className="border-b border-white/10 pb-8" data-chapter-accent={accentKey}>
-                {EDITORIAL_TYPE_ENABLED ? (
-                  <div className="ft-chapter-kicker">
-                    <span className="ft-kicker-num" data-chapter-accent={accentKey}>
-                      {num}
-                    </span>{" "}
-                    <span>{edSlide.kickerLabel}</span>
-                  </div>
-                ) : (
-                  <div className="font-mono text-xs uppercase tracking-[0.2em] text-[#98aec4]">
-                    {num} // {c.title}
-                  </div>
-                )}
-                <h2
-                  className={
-                    EDITORIAL_TYPE_ENABLED
-                      ? "ft-fallback-heading mt-2 text-3xl sm:text-4xl"
-                      : "mt-2 font-display text-2xl font-bold sm:text-3xl"
-                  }
-                >
-                  {c.title}
-                </h2>
-                {c.teaser && (
-                  <p className={EDITORIAL_TYPE_ENABLED ? "ft-fallback-subhead mt-1.5" : "mt-1 text-sm text-[#d98a4e]"}>
-                    {c.teaser}
+          {cards
+            .filter(
+              (c) =>
+                c.id !== "card-04" &&
+                !c.title.trim().toLowerCase().includes("genzone experience"),
+            )
+            .map((c, idx) => {
+              const accentKey = CHAPTER_ACCENTS[idx] ?? "cyan";
+              return (
+                <article key={c.id} className="border-b border-white/10 pb-8" data-chapter-accent={accentKey}>
+                  <h2
+                    className={
+                      EDITORIAL_TYPE_ENABLED
+                        ? "ft-fallback-heading mt-2 text-3xl sm:text-4xl"
+                        : "mt-2 font-display text-2xl font-bold sm:text-3xl"
+                    }
+                  >
+                    {c.title}
+                  </h2>
+                  <p className={EDITORIAL_TYPE_ENABLED ? "ft-fallback-body mt-3" : "mt-3 text-base leading-relaxed text-[#cfdbe8]"}>
+                    {c.body}
                   </p>
-                )}
-                <p className={EDITORIAL_TYPE_ENABLED ? "ft-fallback-body mt-3" : "mt-3 text-base leading-relaxed text-[#cfdbe8]"}>
-                  {c.body}
-                </p>
-              </article>
-            );
-          })}
+                </article>
+              );
+            })}
         </div>
         <div className="space-y-6">
-          {EDITORIAL_TYPE_ENABLED ? (
-            <div className="ft-chapter-kicker">
-              <span className="ft-kicker-num" data-chapter-accent="amber">
-                05
-              </span>{" "}
-              <span>{ed.leadership.heading}</span>
-            </div>
-          ) : (
-            <div className="font-mono text-xs uppercase tracking-[0.22em] text-[#c99466]">
-              05 · PANEL VOICES
-            </div>
-          )}
+          <div className={EDITORIAL_TYPE_ENABLED ? "ft-chapter-kicker" : "font-mono text-xs uppercase tracking-[0.22em] text-[#c99466]"}>
+            <span>{EDITORIAL_TYPE_ENABLED ? ed.leadership.heading : "PANEL VOICES"}</span>
+          </div>
           {messages.map((m, mIdx) => (
             <blockquote key={m.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-6">
               <div
@@ -1291,17 +1274,18 @@ export function FloatingTunnelStage() {
     >
       {/* Screen-reader accessible copy */}
       <div className="sr-only">
-        {cards.map((c, idx) => (
-          <div key={`sr-${c.id}`}>
-            <h2>
-              {EDITORIAL_TYPE_ENABLED
-                ? `${(c.number || String(idx + 1).padStart(2, "0"))} ${c.title}`
-                : `${(c.number || String(idx + 1).padStart(2, "0"))} // ${c.title}`}
-            </h2>
-            <p>{c.teaser}</p>
-            <p>{c.body}</p>
-          </div>
-        ))}
+        {cards
+          .filter(
+            (c) =>
+              c.id !== "card-04" &&
+              !c.title.trim().toLowerCase().includes("genzone experience"),
+          )
+          .map((c) => (
+            <div key={`sr-${c.id}`}>
+              <h2>{c.title}</h2>
+              <p>{c.body}</p>
+            </div>
+          ))}
         {messages.map((m) => (
           <div key={`sr-msg-${m.id}`}>
             <h3>{m.heading}</h3>
@@ -1338,27 +1322,6 @@ export function FloatingTunnelStage() {
                 className="ft-chapter-hero"
                 data-chapter-accent={cfg.accentKey}
               >
-                <div
-                  ref={(el) => {
-                    headingKickerRefs.current[idx] = el;
-                  }}
-                  className={
-                    EDITORIAL_TYPE_ENABLED
-                      ? "ft-chapter-kicker"
-                      : "ft-chapter-kicker font-mono text-[11px] uppercase tracking-[0.26em] text-center sm:text-xs"
-                  }
-                >
-                  {EDITORIAL_TYPE_ENABLED ? (
-                    <>
-                      <span className="ft-kicker-num" data-chapter-accent={cfg.accentKey}>
-                        {cfg.kickerNum}
-                      </span>{" "}
-                      <span>{cfg.kickerLabel}</span>
-                    </>
-                  ) : (
-                    cfg.kicker
-                  )}
-                </div>
                 <h1
                   ref={(el) => {
                     headingTitleRefs.current[idx] = el;
@@ -1367,29 +1330,6 @@ export function FloatingTunnelStage() {
                 >
                   {cfg.heading}
                 </h1>
-                <div
-                  ref={(el) => {
-                    headingSubRefs.current[idx] = el;
-                  }}
-                  className={
-                    EDITORIAL_TYPE_ENABLED
-                      ? "ft-chapter-subtitle"
-                      : "ft-chapter-subtitle font-mono text-[10px] uppercase tracking-[0.2em] text-center sm:text-[11px]"
-                  }
-                >
-                  {cfg.subtitle}
-                </div>
-                {!EDITORIAL_TYPE_ENABLED && cfg.showScrollCue && (
-                  <div
-                    ref={(el) => {
-                      headingCueRefs.current[idx] = el;
-                    }}
-                    className="ft-chapter-cue flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] sm:text-[11px]"
-                  >
-                    <span>Scroll or swipe into the tunnel</span>
-                    <span className="inline-block h-7 w-px bg-current opacity-40 animate-pulse" />
-                  </div>
-                )}
               </div>
             ))}
           </div>
@@ -1411,14 +1351,6 @@ export function FloatingTunnelStage() {
                   <div className="relative z-10">
                     {beat.kind === "section" ? (
                       <>
-                        {EDITORIAL_TYPE_ENABLED && beat.kickerNum && beat.kickerLabel && (
-                          <div className="ft-burn-line ft-beat-kicker">
-                            <span className="ft-kicker-num" data-chapter-accent={beat.accentKey}>
-                              {beat.kickerNum}
-                            </span>{" "}
-                            <span>{beat.kickerLabel}</span>
-                          </div>
-                        )}
                         <h2
                           className={
                             EDITORIAL_TYPE_ENABLED
@@ -1440,7 +1372,7 @@ export function FloatingTunnelStage() {
                         </p>
                         {beat.extraCards && beat.extraCards.length > 0 && (
                           <div className="ft-burn-line mt-4 space-y-2 border-t border-white/15 pt-3">
-                            {beat.extraCards.map((ec, eIdx) => (
+                            {beat.extraCards.map((ec) => (
                               <div key={ec.id}>
                                 <div
                                   className={
@@ -1449,9 +1381,7 @@ export function FloatingTunnelStage() {
                                       : "font-mono text-[11px] uppercase tracking-[0.14em] opacity-80"
                                   }
                                 >
-                                  {EDITORIAL_TYPE_ENABLED
-                                    ? `${(ec.number || String(5 + eIdx).padStart(2, "0")).trim()} ${ec.title}`
-                                    : `${(ec.number || String(5 + eIdx).padStart(2, "0"))} · ${ec.title}`}
+                                  {ec.title}
                                 </div>
                                 <p className={EDITORIAL_TYPE_ENABLED ? "ft-beat-body mt-0.5 text-sm" : "mt-0.5 text-sm leading-relaxed opacity-85"}>
                                   {ec.body}
