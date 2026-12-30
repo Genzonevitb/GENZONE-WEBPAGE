@@ -47,8 +47,14 @@ html [data-scene2-section].s2-tunnel-track {
   html[data-native-touch-scroll="true"] .gz-hero-track {
     height: calc(var(--vh-stable, 1lvh) * 260);
   }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .gz-hero-track {
+    height: calc(var(--vh-hero-svh, 1svh) * 260);
+  }
   html[data-native-touch-scroll="true"] [data-scene2-section].s2-tunnel-track {
     margin-top: calc(var(--vh-stable, 1lvh) * -172);
+  }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] [data-scene2-section].s2-tunnel-track {
+    margin-top: calc(var(--vh-hero-svh, 1svh) * -172);
   }
 }
 

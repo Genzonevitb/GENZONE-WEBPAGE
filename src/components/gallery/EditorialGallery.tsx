@@ -10,8 +10,10 @@ import {
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "motion/react";
 import type { GalleryAlbum, GalleryPhoto } from "./GalleryShowcase";
+import { TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
 import {
   NATIVE_TOUCH_SCROLL,
+  getHeroStableViewportHeight,
   getStableViewportHeight,
   isMobileTouchViewport,
   markProgrammaticScrollIntent,
@@ -740,7 +742,9 @@ export function EditorialGallery({
       document.querySelector<HTMLElement>('[data-newspaper-sheet="true"]');
 
     const measure = (force = false) => {
-      const rawH = window.innerHeight || 900;
+      const rawH = TUNNEL_FIX_ENABLED
+        ? (window.visualViewport?.height || window.innerHeight || 900)
+        : (window.innerHeight || 900);
       const nextW = document.documentElement.clientWidth || window.innerWidth || 1440;
       if (!force && shouldIgnoreMobileResize(bounds.lastW, bounds.lastH, nextW, rawH)) {
         return;
@@ -758,17 +762,29 @@ export function EditorialGallery({
         return;
       }
       const r = track.getBoundingClientRect();
-      const stableH = NATIVE_TOUCH_SCROLL
-        ? getStableViewportHeight(1)
-        : force || !isTouchMob || Math.abs(nextW - bounds.lastW) > 2
-          ? rawH
-          : Math.max(bounds.lastH, rawH);
+      const stableH = TUNNEL_FIX_ENABLED
+        ? getHeroStableViewportHeight(1)
+        : NATIVE_TOUCH_SCROLL
+          ? getStableViewportHeight(1)
+          : force || !isTouchMob || Math.abs(nextW - bounds.lastW) > 2
+            ? rawH
+            : Math.max(bounds.lastH, rawH);
       bounds.top = r.top + window.scrollY;
       bounds.vh = stableH;
       bounds.vw = nextW;
       bounds.lastW = nextW;
       bounds.lastH = NATIVE_TOUCH_SCROLL ? rawH : stableH;
       bounds.maxScroll = Math.max(1, track.offsetHeight - stableH);
+
+      if (TUNNEL_FIX_ENABLED && heroAnchorRef.current) {
+        const anchorH = heroAnchorRef.current.offsetHeight || 380;
+        const anchorBottomInStage = stableH * 0.53 + anchorH * 0.5;
+        const trailingApron = Math.max(0, stableH - anchorBottomInStage);
+        const pullPx = clamp(Math.round(trailingApron - 24), 0, Math.round(stableH * 0.48));
+        track.style.marginBottom = `-${pullPx}px`;
+      } else if (!TUNNEL_FIX_ENABLED && track.style.marginBottom) {
+        track.style.marginBottom = "";
+      }
 
       const sheet = getOrigSheet();
       const section = document.querySelector<HTMLElement>('[data-newspaper-section="true"]');
@@ -813,6 +829,8 @@ export function EditorialGallery({
       }
     };
 
+    let paintSettledFrame: ((now: number) => void) | null = null;
+
     const syncScroll = () => {
       const rt = runtimeRef.current;
       const y = window.scrollY;
@@ -849,14 +867,22 @@ export function EditorialGallery({
 
       syncStickyEngagement();
 
-      const overscroll = Math.max(0, y - (bounds.top + bounds.maxScroll));
-      const exitRatio = clamp(overscroll / Math.max(120, bounds.vh * 0.42), 0, 1);
-      if (overscroll > 4 && stage2HeaderRef.current) {
-        const quickExit = clamp(1 - overscroll / 110, 0, 1);
-        stage2HeaderRef.current.style.opacity = quickExit.toFixed(3);
+      if (!TUNNEL_FIX_ENABLED) {
+        const overscroll = Math.max(0, y - (bounds.top + bounds.maxScroll));
+        const exitRatio = clamp(overscroll / Math.max(120, bounds.vh * 0.42), 0, 1);
+        if (overscroll > 4 && stage2HeaderRef.current) {
+          const quickExit = clamp(1 - overscroll / 110, 0, 1);
+          stage2HeaderRef.current.style.opacity = quickExit.toFixed(3);
+        }
+        if (exitVeilRef.current) {
+          exitVeilRef.current.style.opacity = exitRatio.toFixed(3);
+        }
+      } else if (exitVeilRef.current) {
+        exitVeilRef.current.style.opacity = "0";
       }
-      if (exitVeilRef.current) {
-        exitVeilRef.current.style.opacity = exitRatio.toFixed(3);
+
+      if (TUNNEL_FIX_ENABLED && !stage3Open && !rt.autoSeqActive && rt.seqProgress >= 0.995) {
+        paintSettledFrame?.(performance.now());
       }
     };
 
@@ -867,12 +893,15 @@ export function EditorialGallery({
     let lastTs = performance.now();
     const DURATION_MS = 3500;
 
-    const frame = (now: number) => {
-      if (!runtimeRef.current.inView) {
-        rafId = 0;
-        return;
+    const frame = (now: number, fromRaf = true) => {
+      const rtCheck = runtimeRef.current;
+      if (fromRaf) {
+        if (!rtCheck.inView) {
+          rafId = 0;
+          return;
+        }
+        rafId = requestAnimationFrame(frame);
       }
-      rafId = requestAnimationFrame(frame);
       if (stage3Open) return;
 
       const dt = Math.min(50, Math.max(1, now - lastTs));
@@ -1058,9 +1087,9 @@ export function EditorialGallery({
       }
 
       const overscrollPx = Math.max(0, window.scrollY - (bounds.top + bounds.maxScroll));
-      const exitP = clamp(overscrollPx / Math.max(120, bounds.vh * 0.42), 0, 1);
-      const exitFade = clamp(1 - easeInOutCubic(exitP) * 1.15, 0, 1);
-      const headerExit = clamp(1 - overscrollPx / 110, 0, 1);
+      const exitP = TUNNEL_FIX_ENABLED ? 0 : clamp(overscrollPx / Math.max(120, bounds.vh * 0.42), 0, 1);
+      const exitFade = TUNNEL_FIX_ENABLED ? 1 : clamp(1 - easeInOutCubic(exitP) * 1.15, 0, 1);
+      const headerExit = TUNNEL_FIX_ENABLED ? 1 : clamp(1 - overscrollPx / 110, 0, 1);
 
       const heroEl = heroAnchorRef.current;
       if (heroEl) {
@@ -1101,6 +1130,10 @@ export function EditorialGallery({
         exitVeilRef.current.style.opacity = exitP.toFixed(3);
       }
     };
+    paintSettledFrame = (now: number) => frame(now, false);
+    if (TUNNEL_FIX_ENABLED && !stage3Open && !runtimeRef.current.autoSeqActive && runtimeRef.current.seqProgress >= 0.995) {
+      paintSettledFrame(performance.now());
+    }
 
     const start = () => {
       if (rafId !== 0) return;
@@ -1135,26 +1168,39 @@ export function EditorialGallery({
 
     let resizeTimer: number | null = null;
     let resizeRaf = 0;
-    const onResize = () => {
-      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(() => {
+    const onResize = (force = false) => {
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
         resizeTimer = null;
+      }
+      const scheduleRaf = () => {
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
         resizeRaf = requestAnimationFrame(() => {
           resizeRaf = 0;
-          measure(false);
+          measure(force);
           syncScroll();
         });
+      };
+      if (force) {
+        scheduleRaf();
+        return;
+      }
+      resizeTimer = window.setTimeout(() => {
+        resizeTimer = null;
+        scheduleRaf();
       }, 150);
     };
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
+    const onViewportResize = () => onResize(false);
+    const onDomResize = () => onResize(TUNNEL_FIX_ENABLED);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onDomResize) : null;
     ro?.observe(track);
     const newsSec = document.querySelector<HTMLElement>('[data-newspaper-section="true"]');
     const newsSheet = getOrigSheet();
     if (newsSec) ro?.observe(newsSec);
     if (newsSheet) ro?.observe(newsSheet);
     window.addEventListener("scroll", syncScroll, { passive: true });
-    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("resize", onViewportResize, { passive: true });
+    window.visualViewport?.addEventListener("resize", onViewportResize, { passive: true });
     return () => {
       stop();
       io?.disconnect();
@@ -1162,7 +1208,8 @@ export function EditorialGallery({
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       window.removeEventListener("scroll", syncScroll);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", onViewportResize);
+      window.visualViewport?.removeEventListener("resize", onViewportResize);
       const liveSheet = getOrigSheet();
       if (liveSheet) {
         liveSheet.style.opacity = "";

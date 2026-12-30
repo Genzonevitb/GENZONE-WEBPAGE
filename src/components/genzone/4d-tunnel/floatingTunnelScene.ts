@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
 
 export interface ArtworkTileSpec {
   id: string;
@@ -769,21 +770,47 @@ export function createFloatingTunnelEngine({
       const entrySmooth = smoothstep(0, 1, entryT);
       const entryAdvance = (1 - entrySmooth) * -1.4;
       const camZ = -scrollCurrent * STEP_Z + 5.6 + entryAdvance;
-      camera.position.set(swayX, swayY, camZ);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(swayX * 0.35, swayY * 0.35, camZ - 16);
+      if (TUNNEL_FIX_ENABLED) {
+        camera.position.set(0, 0, camZ);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(0, 0, camZ - 16);
+      } else {
+        camera.position.set(swayX, swayY, camZ);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(swayX * 0.35, swayY * 0.35, camZ - 16);
+      }
+      if (typeof window !== "undefined") {
+        (window as unknown as { __gzTunnelCamera?: { x: number; y: number; z: number } }).__gzTunnelCamera = {
+          x: camera.position.x,
+          y: camera.position.y,
+          z: Number(camera.position.z.toFixed(4)),
+        };
+      }
 
-      const entryPortalBlend = 1 - smoothstep(0.28, 0.68, entryT);
+      const entryPortalBlend = TUNNEL_FIX_ENABLED
+        ? entryT <= 0.005
+          ? 0
+          : 1 - smoothstep(0.28, 0.68, entryT)
+        : 1 - smoothstep(0.28, 0.68, entryT);
       portalGroup.position.z = PORTAL_Z * (1 - entryPortalBlend) + (camZ - 24) * entryPortalBlend;
       const gateScale =
         (0.72 + portalApproach * 0.28 + Math.pow(portalProgress, 1.8) * 1.15) * (1 - entryPortalBlend * 0.28);
-      portalGroup.visible = scrollCurrent > Math.max(0, maxBeatIndex - 3.8) || entryPortalBlend > 0.02;
+      portalGroup.visible = TUNNEL_FIX_ENABLED
+        ? scrollCurrent > Math.max(0, maxBeatIndex - 3.8) || (entryT > 0.005 && entryPortalBlend > 0.02)
+        : scrollCurrent > Math.max(0, maxBeatIndex - 3.8) || entryPortalBlend > 0.02;
       portalGroup.scale.set(gateScale, gateScale, 1);
       portalBloomMesh.rotation.z = now * 0.00028 + portalProgress * 2.2 + (1 - entrySmooth) * 1.4;
       const entryCoreBoost = entryPortalBlend * 0.32;
-      portalCoreMat.opacity = clamp(0.08 + portalApproach * 0.34 + portalProgress * 0.95 + entryCoreBoost, 0, 1);
-      portalBloomMat.opacity = clamp(0.06 + portalApproach * 0.28 + portalProgress * 0.85 + entryCoreBoost * 1.25, 0, 1);
-      portalRingMat.opacity = clamp(0.1 + portalApproach * 0.35 + Math.sin(portalProgress * Math.PI) * 0.7 + entryCoreBoost * 0.35, 0, 1);
+      const exitActive = scrollCurrent > Math.max(0, maxBeatIndex - 3.8) || portalProgress > 0.01;
+      if (TUNNEL_FIX_ENABLED && !exitActive && entryT <= 0.005) {
+        portalCoreMat.opacity = 0;
+        portalBloomMat.opacity = 0;
+        portalRingMat.opacity = 0;
+      } else {
+        portalCoreMat.opacity = clamp(0.08 + portalApproach * 0.34 + portalProgress * 0.95 + entryCoreBoost, 0, 1);
+        portalBloomMat.opacity = clamp(0.06 + portalApproach * 0.28 + portalProgress * 0.85 + entryCoreBoost * 1.25, 0, 1);
+        portalRingMat.opacity = clamp(0.1 + portalApproach * 0.35 + Math.sin(portalProgress * Math.PI) * 0.7 + entryCoreBoost * 0.35, 0, 1);
+      }
 
       // Wider lens during keyhole opening draws surrounding gallery photo rings right into the center circle
       const entryFovShift = (1 - entrySmooth) * 28;

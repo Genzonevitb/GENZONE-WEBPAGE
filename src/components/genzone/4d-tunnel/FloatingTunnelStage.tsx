@@ -4,8 +4,10 @@ import { useOptionalScroll3D } from "@/components/genzone/Scroll3D";
 import { supabase } from "@/lib/supabase";
 import { useSiteConfig } from "@/lib/config-context";
 import { sortVisibleVoices, type AboutVoiceMessage } from "@/content/aboutVoices";
+import { TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
 import {
   NATIVE_TOUCH_SCROLL,
+  getHeroStableViewportHeight,
   getStableViewportHeight,
   isMobileTouchViewport,
   markProgrammaticScrollIntent,
@@ -27,7 +29,8 @@ import "./floatingTunnel.css";
 
 const DEFAULT_TV_HEADING = "GenZone Broadcast";
 const TV_DWELL_FRAC = 0.935; // 0..0.935 sweeps beats 0..portalEnd; short settle before #events rises into view
-const PORTAL_OPEN_START = 0.14; // Begins right as Hero logo burst forms the center circle
+const PORTAL_OPEN_START = 0.14; // Legacy threshold when TUNNEL_FIX_ENABLED = false
+const PORTAL_OPEN_START_FIXED = 0.25; // Reveals portal strictly after logo scatter clears center (explodeStart 0.12)
 const PORTAL_OPEN_END = 0.57; // Completes full-bleed portal takeover across the viewport
 
 type BeatKind = "heading" | "section" | "leader" | "portal";
@@ -478,7 +481,9 @@ export function FloatingTunnelStage() {
     const bounds = boundsRef.current;
     const measureBounds = (force = false) => {
       const nextW = document.documentElement.clientWidth || window.innerWidth || 1440;
-      const rawH = window.innerHeight || 900;
+      const rawH = TUNNEL_FIX_ENABLED
+        ? (window.visualViewport?.height || window.innerHeight || 900)
+        : (window.innerHeight || 900);
       if (!force && shouldIgnoreMobileResize(bounds.lastW, bounds.lastH, nextW, rawH)) {
         return;
       }
@@ -496,11 +501,13 @@ export function FloatingTunnelStage() {
       ) {
         return;
       }
-      const stableH = NATIVE_TOUCH_SCROLL
-        ? getStableViewportHeight(1)
-        : force || !isTouch || Math.abs(nextW - bounds.lastW) > 2
-          ? rawH
-          : Math.max(bounds.lastH, rawH);
+      const stableH = TUNNEL_FIX_ENABLED
+        ? getHeroStableViewportHeight(1)
+        : NATIVE_TOUCH_SCROLL
+          ? getStableViewportHeight(1)
+          : force || !isTouch || Math.abs(nextW - bounds.lastW) > 2
+            ? rawH
+            : Math.max(bounds.lastH, rawH);
       const r = sec.getBoundingClientRect();
       bounds.top = r.top + window.scrollY;
       bounds.maxScroll = Math.max(1, sec.offsetHeight - stableH);
@@ -517,8 +524,13 @@ export function FloatingTunnelStage() {
 
       const s3d = scroll3dRef.current;
       if (s3d?.active) {
-        const heroP = Math.max(s3d.heroProgress.get(), s3d.rawScrollProgress.get());
-        if (heroP > PORTAL_OPEN_START) wakeLoopRef.current?.();
+        const heroP = TUNNEL_FIX_ENABLED
+          ? (document.documentElement.dataset["scene1"] === "assembling"
+              ? 0
+              : Math.min(clamp(s3d.heroProgress.get(), 0, 1), clamp(s3d.rawScrollProgress.get(), 0, 1)))
+          : Math.max(s3d.heroProgress.get(), s3d.rawScrollProgress.get());
+        const gateStart = TUNNEL_FIX_ENABLED ? PORTAL_OPEN_START_FIXED : PORTAL_OPEN_START;
+        if (heroP > gateStart) wakeLoopRef.current?.();
       }
 
       const nextEmerge = pScroll >= 0.008 ? "true" : "false";
@@ -533,31 +545,35 @@ export function FloatingTunnelStage() {
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let roRaf = 0;
-    const onResize = () => {
+    const onResize = (force = false) => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
         if (roRaf) cancelAnimationFrame(roRaf);
         roRaf = requestAnimationFrame(() => {
           roRaf = 0;
-          measureBounds(false);
+          measureBounds(force);
           measureHeadings();
           syncScroll();
         });
-      }, 150);
+      }, force ? 40 : 150);
     };
+    const onViewportResize = () => onResize(false);
+    const onDomResize = () => onResize(TUNNEL_FIX_ENABLED);
 
     measureBounds(true);
     syncScroll();
 
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onDomResize) : null;
     ro?.observe(sec);
     window.addEventListener("scroll", syncScroll, { passive: true });
-    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("resize", onViewportResize, { passive: true });
+    window.visualViewport?.addEventListener("resize", onViewportResize, { passive: true });
     return () => {
       ro?.disconnect();
       window.removeEventListener("scroll", syncScroll);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", onViewportResize);
+      window.visualViewport?.removeEventListener("resize", onViewportResize);
       if (timer) clearTimeout(timer);
       if (roRaf) cancelAnimationFrame(roRaf);
     };
@@ -595,8 +611,20 @@ export function FloatingTunnelStage() {
       const ringEl = entryPortalRingRef.current;
       const s3d = scroll3dRef.current;
       const heroActiveNow = Boolean(s3d?.active);
-      const rawHeroP = s3d ? Math.max(s3d.heroProgress.get(), s3d.rawScrollProgress.get()) : 1;
-      const openT = heroActiveNow ? smoothstep(PORTAL_OPEN_START, PORTAL_OPEN_END, rawHeroP) : 1;
+      const heroAssembled =
+        typeof document === "undefined" ||
+        document.documentElement.dataset["scene1"] !== "assembling";
+      const rawHeroP = s3d
+        ? TUNNEL_FIX_ENABLED
+          ? clamp(s3d.heroProgress.get(), 0, 1)
+          : Math.max(s3d.heroProgress.get(), s3d.rawScrollProgress.get())
+        : 1;
+      const gateStart = TUNNEL_FIX_ENABLED ? PORTAL_OPEN_START_FIXED : PORTAL_OPEN_START;
+      const openT = heroActiveNow
+        ? heroAssembled && rawHeroP >= gateStart
+          ? smoothstep(gateStart, PORTAL_OPEN_END, rawHeroP)
+          : 0
+        : 1;
       const preSticky = heroActiveNow && window.scrollY < boundsRef.current.top - 0.5;
 
       const rt = liveRef.current;
@@ -669,7 +697,11 @@ export function FloatingTunnelStage() {
 
           if (ringEl) {
             const ringScale = radiusPx / 74;
-            const ringFade = smoothstep(0.004, 0.07, openT) * (1 - smoothstep(0.84, 0.995, openT));
+            const ringFade = TUNNEL_FIX_ENABLED
+              ? heroAssembled && rawHeroP >= gateStart
+                ? smoothstep(0.01, 0.16, openT) * (1 - smoothstep(0.84, 0.995, openT))
+                : 0
+              : smoothstep(0.004, 0.07, openT) * (1 - smoothstep(0.84, 0.995, openT));
             const ringRot = (now * 0.024 + openT * 140) % 360;
             if (ringFade > 0.005) {
               ringEl.style.visibility = "visible";
@@ -683,7 +715,7 @@ export function FloatingTunnelStage() {
         }
       }
 
-      if (ringEl && (!heroActiveNow || openT >= 0.999 || openT <= 0.002)) {
+      if (ringEl && (!heroActiveNow || !heroAssembled || rawHeroP < gateStart || openT >= 0.999 || openT <= 0.002)) {
         if (ringEl.style.visibility !== "hidden") {
           ringEl.style.visibility = "hidden";
           ringEl.style.opacity = "0";
@@ -703,15 +735,15 @@ export function FloatingTunnelStage() {
       const scrollVel = Math.abs(rt.scrollCurrent - prevScroll) / dt;
       const scrollVal = rt.scrollCurrent;
 
-      const swayX = Math.sin(scrollVal * 0.85 + now * 0.00025) * 0.12;
-      const swayY = Math.cos(scrollVal * 0.6 + now * 0.0002) * 0.09;
+      const swayX = TUNNEL_FIX_ENABLED ? 0 : Math.sin(scrollVal * 0.85 + now * 0.00025) * 0.12;
+      const swayY = TUNNEL_FIX_ENABLED ? 0 : Math.cos(scrollVal * 0.6 + now * 0.0002) * 0.09;
       const isDesktop = vw >= 768;
 
-      // A. Chapter Headings (centered reveal -> shrink to side; Beat 0 waits inside opening circle)
+      // A. Chapter Headings (center Z emerge -> dock cleanly to the left side without vertical rise)
       let maxBurnEnergy = 0;
       const dockScale = isDesktop ? 0.25 : 0.29;
       const dockX = isDesktop ? 28 : 16;
-      const dockCenterY = isDesktop ? vh * 0.45 : 96;
+      const dockCenterY = isDesktop ? (TUNNEL_FIX_ENABLED ? vh * 0.5 : vh * 0.45) : 96;
       const firstTitleEmerge = smoothstep(0.38, 0.92, openT);
       const firstMetaEmerge = smoothstep(0.46, 0.95, openT);
 
@@ -740,7 +772,7 @@ export function FloatingTunnelStage() {
         if (el.style.visibility !== "visible") el.style.visibility = "visible";
 
         const centerStartX = vw * 0.5 - sz.w * 0.5;
-        const centerStartY = vh * 0.46 - sz.h * 0.5;
+        const centerStartY = (TUNNEL_FIX_ENABLED ? vh * 0.5 : vh * 0.46) - sz.h * 0.5;
         const endY = dockCenterY - sz.h * 0.5;
 
         let curX = centerStartX;
@@ -750,46 +782,87 @@ export function FloatingTunnelStage() {
         let burn = 0;
         let metaAlpha = 1;
 
-        if (!isFirst && scrollVal < cfg.heroIndex) {
-          const p = clamp((scrollVal - enterStart) / (cfg.heroIndex - enterStart), 0, 1);
-          const easeOut = 1 - Math.pow(1 - p, 2.5);
-          curScale = 0.46 + easeOut * 0.54;
-          curX = vw * 0.5 - sz.w * curScale * 0.5 + swayX * 20;
-          curY = centerStartY + (1 - easeOut) * 32 + swayY * 16;
-          opacity = smoothstep(0.05, 0.58, p);
-          burn = Math.sin(p * Math.PI) * Math.pow(1 - p, 0.45);
-          metaAlpha = smoothstep(0.28, 0.85, p);
+        if (TUNNEL_FIX_ENABLED) {
+          if (!isFirst && scrollVal < cfg.heroIndex) {
+            const p = clamp((scrollVal - enterStart) / (cfg.heroIndex - enterStart), 0, 1);
+            const easeOut = 1 - Math.pow(1 - p, 2.5);
+            curScale = 0.6 + easeOut * 0.4;
+            // With transform-origin: left center, keep horizontal & vertical center locked at (50vw, 50vh)
+            curX = vw * 0.5 - sz.w * curScale * 0.5;
+            curY = centerStartY;
+            opacity = smoothstep(0.05, 0.58, p);
+            burn = Math.sin(p * Math.PI) * Math.pow(1 - p, 0.45);
+            metaAlpha = smoothstep(0.28, 0.85, p);
+          } else {
+            const dockT = smoothstep(cfg.heroIndex, cfg.heroIndex + 0.88, scrollVal);
+            curScale = 1 + (dockScale - 1) * dockT;
+            curX = centerStartX + (dockX - centerStartX) * dockT;
+            curY = isDesktop ? centerStartY : centerStartY + (endY - centerStartY) * dockT;
+            opacity = 1 - dockT * 0.12;
+            burn = Math.sin(dockT * Math.PI) * 0.85;
+            metaAlpha = 1 - smoothstep(cfg.heroIndex, cfg.heroIndex + 0.36, scrollVal);
+
+            if (isFirst && firstTitleEmerge < 0.999) {
+              const emergeScale = 0.6 + firstTitleEmerge * 0.4;
+              curScale *= emergeScale;
+              curX = vw * 0.5 - sz.w * curScale * 0.5;
+              opacity *= firstTitleEmerge;
+              metaAlpha *= firstMetaEmerge;
+            }
+
+            if (!isLast && scrollVal > cfg.activeUntil + 0.14) {
+              const exitT = smoothstep(cfg.activeUntil + 0.14, exitEnd, scrollVal);
+              curX -= exitT * 24;
+              opacity *= 1 - smoothstep(0.15, 0.92, exitT);
+              burn = Math.max(burn, Math.sin(exitT * Math.PI) * 0.95);
+            }
+          }
+
+          maxBurnEnergy = Math.max(maxBurnEnergy, burn * 0.78);
+          el.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) scale(${curScale.toFixed(4)})`;
+          el.style.opacity = clamp(opacity, 0, 1).toFixed(3);
         } else {
-          const dockT = smoothstep(cfg.heroIndex, cfg.heroIndex + 0.88, scrollVal);
-          const floatX = (1 - dockT) * swayX * 22;
-          const floatY = (1 - dockT) * (Math.sin(now * 0.0014 + i) * 4.5 + swayY * 18);
-          curScale = 1 + (dockScale - 1) * dockT;
-          curX = centerStartX + (dockX - centerStartX) * dockT + floatX;
-          curY = centerStartY + (endY - centerStartY) * dockT + floatY;
-          opacity = 1 - dockT * 0.12;
-          burn = Math.sin(dockT * Math.PI) * 0.85;
-          metaAlpha = 1 - smoothstep(cfg.heroIndex, cfg.heroIndex + 0.36, scrollVal);
+          if (!isFirst && scrollVal < cfg.heroIndex) {
+            const p = clamp((scrollVal - enterStart) / (cfg.heroIndex - enterStart), 0, 1);
+            const easeOut = 1 - Math.pow(1 - p, 2.5);
+            curScale = 0.46 + easeOut * 0.54;
+            curX = vw * 0.5 - sz.w * curScale * 0.5 + swayX * 20;
+            curY = centerStartY + (1 - easeOut) * 32 + swayY * 16;
+            opacity = smoothstep(0.05, 0.58, p);
+            burn = Math.sin(p * Math.PI) * Math.pow(1 - p, 0.45);
+            metaAlpha = smoothstep(0.28, 0.85, p);
+          } else {
+            const dockT = smoothstep(cfg.heroIndex, cfg.heroIndex + 0.88, scrollVal);
+            const floatX = (1 - dockT) * swayX * 22;
+            const floatY = (1 - dockT) * (Math.sin(now * 0.0014 + i) * 4.5 + swayY * 18);
+            curScale = 1 + (dockScale - 1) * dockT;
+            curX = centerStartX + (dockX - centerStartX) * dockT + floatX;
+            curY = centerStartY + (endY - centerStartY) * dockT + floatY;
+            opacity = 1 - dockT * 0.12;
+            burn = Math.sin(dockT * Math.PI) * 0.85;
+            metaAlpha = 1 - smoothstep(cfg.heroIndex, cfg.heroIndex + 0.36, scrollVal);
 
-          if (isFirst && firstTitleEmerge < 0.999) {
-            const emergeScale = 0.56 + firstTitleEmerge * 0.44;
-            curScale *= emergeScale;
-            curX = vw * 0.5 - sz.w * curScale * 0.5 + floatX;
-            opacity *= firstTitleEmerge;
-            metaAlpha *= firstMetaEmerge;
+            if (isFirst && firstTitleEmerge < 0.999) {
+              const emergeScale = 0.56 + firstTitleEmerge * 0.44;
+              curScale *= emergeScale;
+              curX = vw * 0.5 - sz.w * curScale * 0.5 + floatX;
+              opacity *= firstTitleEmerge;
+              metaAlpha *= firstMetaEmerge;
+            }
+
+            if (!isLast && scrollVal > cfg.activeUntil + 0.14) {
+              const exitT = smoothstep(cfg.activeUntil + 0.14, exitEnd, scrollVal);
+              curX -= exitT * 24;
+              curY -= exitT * 14;
+              opacity *= 1 - smoothstep(0.15, 0.92, exitT);
+              burn = Math.max(burn, Math.sin(exitT * Math.PI) * 0.95);
+            }
           }
 
-          if (!isLast && scrollVal > cfg.activeUntil + 0.14) {
-            const exitT = smoothstep(cfg.activeUntil + 0.14, exitEnd, scrollVal);
-            curX -= exitT * 24;
-            curY -= exitT * 14;
-            opacity *= 1 - smoothstep(0.15, 0.92, exitT);
-            burn = Math.max(burn, Math.sin(exitT * Math.PI) * 0.95);
-          }
+          maxBurnEnergy = Math.max(maxBurnEnergy, burn * 0.78);
+          el.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) scale(${curScale.toFixed(4)})`;
+          el.style.opacity = clamp(opacity, 0, 1).toFixed(3);
         }
-
-        maxBurnEnergy = Math.max(maxBurnEnergy, burn * 0.78);
-        el.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) scale(${curScale.toFixed(4)})`;
-        el.style.opacity = clamp(opacity, 0, 1).toFixed(3);
 
         const metaStr = metaAlpha.toFixed(2);
         if (kicker) kicker.style.opacity = metaStr;
@@ -845,19 +918,19 @@ export function FloatingTunnelStage() {
         if (delta < -holdSpan) {
           const p = clamp(1 + (delta + holdSpan) / (inSpan - holdSpan), 0, 1);
           const easeOut = 1 - Math.pow(1 - p, 2.4);
-          scale = 0.44 + easeOut * 0.56;
-          shiftY = (1 - easeOut) * 38;
+          scale = (TUNNEL_FIX_ENABLED ? 0.6 : 0.44) + easeOut * (TUNNEL_FIX_ENABLED ? 0.4 : 0.56);
+          shiftY = TUNNEL_FIX_ENABLED ? 0 : (1 - easeOut) * 38;
           opacity = smoothstep(0.04, 0.55, p);
         } else if (delta > holdSpan) {
           const p = clamp((delta - holdSpan) / (outSpan - holdSpan), 0, 1);
           const easeIn = Math.pow(p, 1.4);
-          scale = 1 + easeIn * 0.42;
-          shiftY = -easeIn * 22;
+          scale = 1 + easeIn * (TUNNEL_FIX_ENABLED ? 0.26 : 0.42);
+          shiftY = TUNNEL_FIX_ENABLED ? 0 : -easeIn * 22;
           opacity = 1 - smoothstep(0.32, 0.96, p);
         }
 
-        const levY = Math.sin(now * 0.0013 + i * 1.7) * 4.5 + swayY * 16;
-        const levX = swayX * 20 + desktopClearanceX;
+        const levY = TUNNEL_FIX_ENABLED ? 0 : Math.sin(now * 0.0013 + i * 1.7) * 4.5 + swayY * 16;
+        const levX = (TUNNEL_FIX_ENABLED ? 0 : swayX * 20) + desktopClearanceX;
         beatEl.style.opacity = opacity.toFixed(3);
         beatEl.style.transform = `translate3d(calc(-50% + ${levX.toFixed(1)}px), calc(-50% + ${(shiftY + levY).toFixed(1)}px), 0) scale(${scale.toFixed(4)})`;
 
@@ -875,14 +948,14 @@ export function FloatingTunnelStage() {
             const reveal = 1 - Math.pow(1 - pLine, 2.2);
             lineAlpha = smoothstep(0.03, 0.52, pLine);
             lineBurn = Math.sin(pLine * Math.PI) * Math.pow(1 - pLine, 0.42);
-            lineShiftY = (1 - reveal) * 14;
+            lineShiftY = TUNNEL_FIX_ENABLED ? 0 : (1 - reveal) * 14;
           } else if (delta > holdSpan) {
             const p = clamp((delta - holdSpan) / (outSpan - holdSpan), 0, 1);
             const pLine = clamp((p - stagger * 0.55) / (1 - stagger * 0.45), 0, 1);
             const easeOutBurn = Math.pow(pLine, 1.35);
             lineAlpha = 1 - smoothstep(0.32, 0.94, pLine);
             lineBurn = Math.sin(pLine * Math.PI) * 1.15;
-            lineShiftY = -easeOutBurn * 22;
+            lineShiftY = TUNNEL_FIX_ENABLED ? 0 : -easeOutBurn * 22;
           }
 
           beatBurnPeak = Math.max(beatBurnPeak, clamp(lineBurn, 0, 1));
@@ -1017,19 +1090,38 @@ export function FloatingTunnelStage() {
 
     let prevEngineW = 0;
     let prevEngineH = 0;
-    const onResize = () => {
+    let engineResizeTimer: ReturnType<typeof setTimeout> | null = null;
+    const applyEngineResize = (force = false) => {
       const vw = container.clientWidth || window.innerWidth || 1440;
-      const rawVh = Math.max(1, container.clientHeight || window.innerHeight || 900);
-      if (shouldIgnoreMobileResize(prevEngineW, prevEngineH, vw, rawVh)) {
+      const rawVh = TUNNEL_FIX_ENABLED
+        ? Math.max(1, Math.round(window.visualViewport?.height || container.clientHeight || window.innerHeight || 900))
+        : Math.max(1, container.clientHeight || window.innerHeight || 900);
+      if (!force && shouldIgnoreMobileResize(prevEngineW, prevEngineH, vw, rawVh)) {
         return;
       }
       prevEngineW = vw;
       prevEngineH = rawVh;
-      const vh = NATIVE_TOUCH_SCROLL ? getStableViewportHeight(1) : rawVh;
+      const vh = TUNNEL_FIX_ENABLED
+        ? getHeroStableViewportHeight(1)
+        : NATIVE_TOUCH_SCROLL
+          ? getStableViewportHeight(1)
+          : rawVh;
       liveRef.current.viewportW = vw;
       liveRef.current.viewportH = vh;
       engine?.resize(vw, vh);
     };
+    const onResize = () => {
+      if (!TUNNEL_FIX_ENABLED) {
+        applyEngineResize(false);
+        return;
+      }
+      if (engineResizeTimer) clearTimeout(engineResizeTimer);
+      engineResizeTimer = setTimeout(() => {
+        engineResizeTimer = null;
+        applyEngineResize(false);
+      }, 150);
+    };
+    applyEngineResize(true);
 
     const io =
       typeof IntersectionObserver !== "undefined"
@@ -1055,14 +1147,17 @@ export function FloatingTunnelStage() {
       if (liveRef.current.inView) startLoop();
     });
     window.addEventListener("resize", onResize, { passive: true });
+    window.visualViewport?.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("gz:ft-theme", themeSync);
 
     return () => {
       wakeLoopRef.current = null;
       stopLoop();
+      if (engineResizeTimer) clearTimeout(engineResizeTimer);
       io?.disconnect();
       unsubHero?.();
       window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
       window.removeEventListener("gz:ft-theme", themeSync);
       engine?.dispose();
       if (engineRef.current === engine) engineRef.current = null;
@@ -1111,8 +1206,11 @@ export function FloatingTunnelStage() {
       {/* Luminous circular portal rim hugging the expanding aperture during Hero logo particle burst */}
       <div ref={entryPortalRingRef} className="ft-entry-portal-ring" aria-hidden="true" />
 
-      {/* Pinned sticky 100dvh interactive tunnel viewport */}
-      <div ref={stickyStageRef} className="ft-sticky-stage sticky top-0 gz-vh-100 w-full overflow-hidden">
+      {/* Pinned sticky 100svh interactive tunnel viewport */}
+      <div
+        ref={stickyStageRef}
+        className={`ft-sticky-stage sticky top-0 w-full overflow-hidden ${TUNNEL_FIX_ENABLED ? "gz-hero-svh" : "gz-vh-100"}`}
+      >
         {/* Full-bleed Three.js connected pipe canvas */}
         <div ref={webglContainerRef} className="ft-webgl-container" aria-hidden="true" />
 

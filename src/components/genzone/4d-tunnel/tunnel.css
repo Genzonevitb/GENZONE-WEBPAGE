@@ -1,41 +1,41 @@
 /* Scene 2 — 3D Tunnel DOM Panels, Entrance Signage, CRT Sequence & Station Dots */
 
-/* SSR-safe Hero & Tunnel track heights (420/340dvh Hero, 780/640svh Tunnel, explodeStart 0.36) */
-.gz-hero-track {
+/* Legacy concrete tunnel track heights — scoped away from FloatingTunnel & TUNNEL_FIX_ENABLED so scene1.css hero height stays untouched */
+html[data-tunnel-fix="false"] .gz-hero-track {
   height: 420dvh;
 }
 
 @media (max-width: 767px) {
-  .gz-hero-track {
+  html[data-tunnel-fix="false"] .gz-hero-track {
     height: 340dvh;
   }
 }
 
-.s2-tunnel-track {
+[data-scene2-mode="tunnel"].s2-tunnel-track {
   height: 780dvh;
   margin-top: -304.8dvh;
   overflow-x: clip;
 }
 
 @media (max-width: 767px) {
-  .s2-tunnel-track {
+  [data-scene2-mode="tunnel"].s2-tunnel-track {
     height: 640dvh;
     margin-top: -253.6dvh;
   }
 }
 
 @media (min-width: 768px) and (max-aspect-ratio: 100/105) {
-  .s2-tunnel-track {
+  [data-scene2-mode="tunnel"].s2-tunnel-track {
     height: 640dvh;
     margin-top: -304.8dvh;
   }
 }
 
 @media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
-  html[data-native-touch-scroll="true"] .gz-hero-track {
+  html[data-native-touch-scroll="true"][data-tunnel-fix="false"] .gz-hero-track {
     height: calc(var(--vh-stable, 1lvh) * 340);
   }
-  html[data-native-touch-scroll="true"] .s2-tunnel-track {
+  html[data-native-touch-scroll="true"] [data-scene2-mode="tunnel"].s2-tunnel-track {
     height: calc(var(--vh-stable, 1lvh) * 640);
     margin-top: calc(var(--vh-stable, 1lvh) * -253.6);
   }

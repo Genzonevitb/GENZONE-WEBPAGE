@@ -4,7 +4,7 @@ import { useSiteConfig, useText } from "@/lib/config-context";
 import { useGestureShape } from "@/hooks/useGestureShape";
 import { DEFAULT_EASTER_EGG_MESSAGES, EasterEggModal } from "@/components/genzone/EasterEggModal";
 import { useScroll3D } from "@/components/genzone/Scroll3D";
-import { DEFAULT_SCENE1_CONFIG, SCENE1_HEADLINE_ENABLED, type Scene1Tier } from "./config";
+import { DEFAULT_SCENE1_CONFIG, SCENE1_HEADLINE_ENABLED, TUNNEL_FIX_ENABLED, type Scene1Tier } from "./config";
 import { buildTransparentLogoDataUrl, loadCorsImage } from "./logoSampler";
 import type { Scene1EngineHandle } from "./Scene1Canvas";
 import { shouldIgnoreMobileResize } from "@/lib/mobileScrollStability";
@@ -212,10 +212,34 @@ export function Scene1Hero({
     };
   }, [fallbackMode, effectiveFallbackImg]);
   useEffect(() => {
-    const sync = () => setLogoPx(computeLogoPx(window.innerWidth || 1440));
-    sync();
-    window.addEventListener("resize", sync);
-    return () => window.removeEventListener("resize", sync);
+    let lastW = window.innerWidth || 1440;
+    let lastH = window.visualViewport?.height || window.innerHeight || 900;
+    const sync = (force = false) => {
+      const nw = window.innerWidth || 1440;
+      const nh = window.visualViewport?.height || window.innerHeight || 900;
+      if (!force && TUNNEL_FIX_ENABLED && shouldIgnoreMobileResize(lastW, lastH, nw, nh)) {
+        return;
+      }
+      lastW = nw;
+      lastH = nh;
+      setLogoPx(computeLogoPx(nw));
+    };
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        sync(false);
+      }, 150);
+    };
+    sync(true);
+    window.addEventListener("resize", onResize, { passive: true });
+    window.visualViewport?.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
   }, []);
 
   // Helper to mark DOM/Nav ready cleanly and unlock page scroll
@@ -803,7 +827,9 @@ export function Scene1Hero({
             data-scene1-copy-wrap="true"
             className="scene1-copy-scrim pointer-events-none absolute left-1/2 flex w-[min(92vw,46rem)] -translate-x-1/2 flex-col items-center gap-2.5 rounded-3xl px-5 py-3 sm:gap-3"
             style={{
-              top: "calc(50% + var(--scene1-logo-px) * 0.5 + clamp(14px, 2.2vh, 24px))",
+              top: TUNNEL_FIX_ENABLED
+                ? "calc(50% + var(--scene1-logo-px) * 0.5 + clamp(14px, calc(var(--vh-hero-svh, 1svh) * 2.2), 24px))"
+                : "calc(50% + var(--scene1-logo-px) * 0.5 + clamp(14px, 2.2vh, 24px))",
               ...(reduce || fallbackMode ? {} : { opacity: domCopyOpacity }),
             }}
           >

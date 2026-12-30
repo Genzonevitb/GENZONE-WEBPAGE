@@ -16,7 +16,7 @@ import {
   createRightAngledBandsCanvas,
   createTrackSpotLightCanvas,
 } from "@/components/genzone/4d-tunnel/corridorArt";
-import { hexToRgbVec, type Scene1Config, type Scene1Tier } from "./config";
+import { TUNNEL_FIX_ENABLED, hexToRgbVec, type Scene1Config, type Scene1Tier } from "./config";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -695,6 +695,7 @@ export interface CorridorRenderParams {
   flare: number;
   corridorAlpha: number;
   farScreenEnabled: boolean;
+  farScreenAlpha?: number;
 }
 
 export type CorridorQualityOverride = "full" | "static-ribbons" | "no-reflection";
@@ -1011,14 +1012,22 @@ export function createCorridorScene(
 
       const isMobile = curTier === "mobile" || curTier === "fallback" || vw < 768;
       // Camera framing: vanishing point strictly behind centered GENZONE logo (0, 0, -L)
-      const swayRad = (cfg.corridor.swayDeg * DEG2RAD) * Math.sin(params.tSec * 0.42);
+      const swayRad = TUNNEL_FIX_ENABLED
+        ? 0
+        : (cfg.corridor.swayDeg * DEG2RAD) * Math.sin(params.tSec * 0.42);
       const parallaxMax = isMobile ? 0 : cfg.corridor.pointerParallaxDeg * DEG2RAD;
       const camYaw = swayRad + params.pointerNormX * parallaxMax;
-      const camPitch = -params.pointerNormY * parallaxMax * 0.65 + (cfg.corridor.swayDeg * 0.35 * DEG2RAD) * Math.cos(params.tSec * 0.33);
+      const camPitch = TUNNEL_FIX_ENABLED
+        ? 0
+        : -params.pointerNormY * parallaxMax * 0.65 + (cfg.corridor.swayDeg * 0.35 * DEG2RAD) * Math.cos(params.tSec * 0.33);
       const baseZ = 560;
       const breatheZ = Math.sin(params.breatheT * 0.55) * 28;
       const dollyZ = clampDolly(params.dollyT) * length * cfg.corridor.dollyFraction;
-      camera.position.set(params.pointerNormX * (isMobile ? 0 : 18), params.pointerNormY * (isMobile ? 0 : 12), baseZ - breatheZ - dollyZ);
+      camera.position.set(
+        TUNNEL_FIX_ENABLED ? 0 : params.pointerNormX * (isMobile ? 0 : 18),
+        0,
+        baseZ - breatheZ - dollyZ,
+      );
       camera.rotation.set(camPitch, -camYaw, 0);
 
       const octs = !hasHighp ? 1 : isMobile ? 2 : cfg.tiers[curTier].ribbonOctaves;
@@ -1027,6 +1036,8 @@ export function createCorridorScene(
       const floorRefl =
         !isMobile && qualityMode !== "no-reflection" && cfg.tiers[curTier].floorReflection ? 1 : 0;
 
+      const farAlpha = Math.max(0, Math.min(1, params.farScreenAlpha ?? 1));
+      const farActive = params.farScreenEnabled && (!TUNNEL_FIX_ENABLED || farAlpha > 0.004);
       for (const prog of surfacePrograms) {
         const u = prog.uniforms;
         u["uTime"]!.value = params.tSec;
@@ -1037,7 +1048,8 @@ export function createCorridorScene(
         u["uFocus"]!.value = params.focus;
         u["uBrightness"]!.value = params.corridorAlpha;
         u["uAlpha"]!.value = 1;
-        u["uFarScreenEnabled"]!.value = params.farScreenEnabled ? 1 : 0;
+        u["uFarScreenEnabled"]!.value = farActive ? 1 : 0;
+        u["uFarScreenBright"]!.value = cfg.corridor.farScreenBrightness * (TUNNEL_FIX_ENABLED ? farAlpha : 1);
         u["uFloorReflection"]!.value = floorRefl;
         u["uLowEnd"]!.value = isMobile ? 1 : 0;
       }
@@ -1053,12 +1065,13 @@ export function createCorridorScene(
         prog.uniforms["uAlpha"]!.value = params.corridorAlpha;
       }
 
-      farScreenMesh.visible = params.farScreenEnabled;
-      if (params.farScreenEnabled) {
+      farScreenMesh.visible = farActive;
+      if (farActive) {
         farScreenProgram.uniforms["uTime"]!.value = params.tSec;
         farScreenProgram.uniforms["uFocus"]!.value = params.focus;
         farScreenProgram.uniforms["uFlare"]!.value = params.flare;
-        farScreenProgram.uniforms["uAlpha"]!.value = params.corridorAlpha;
+        farScreenProgram.uniforms["uAlpha"]!.value =
+          params.corridorAlpha * (TUNNEL_FIX_ENABLED ? farAlpha : 1);
       }
 
       // On mobile tier, omit volumetric haze cones completely to avoid horizontal band ghosting

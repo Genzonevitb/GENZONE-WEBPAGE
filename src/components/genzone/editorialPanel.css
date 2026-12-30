@@ -10,6 +10,7 @@
   --ep-wipe-ease: cubic-bezier(0.77, 0, 0.175, 1);
 
   position: relative;
+  z-index: 30;
   width: 100%;
   background-color: var(--ep-bg);
   color: #ffffff;

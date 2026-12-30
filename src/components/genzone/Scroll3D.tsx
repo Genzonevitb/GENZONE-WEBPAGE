@@ -17,9 +17,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { DEFAULT_SCENE1_CONFIG } from "@/components/genzone/scene1/config";
+import { DEFAULT_SCENE1_CONFIG, TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
 import {
   NATIVE_TOUCH_SCROLL,
+  getHeroStableViewportHeight,
   getStableViewportHeight,
   isMobileTouchViewport,
   shouldIgnoreMobileResize,
@@ -244,6 +245,7 @@ export function Scroll3D({
     const sync = () => setIsMobile(mq.matches);
     sync();
     mq.addEventListener("change", sync);
+    document.documentElement.dataset["tunnelFix"] = TUNNEL_FIX_ENABLED ? "true" : "false";
     return () => mq.removeEventListener("change", sync);
   }, []);
 
@@ -326,7 +328,10 @@ export function Scroll3D({
     if (!trackEl) return;
     const measure = (force = false) => {
       const w = document.documentElement.clientWidth || window.innerWidth || 1440;
-      const rawVh = window.innerHeight || 900;
+      const rawVh =
+        TUNNEL_FIX_ENABLED
+          ? (window.visualViewport?.height || window.innerHeight || 900)
+          : (window.innerHeight || 900);
       const m = trackMetricsRef.current;
       if (!force && shouldIgnoreMobileResize(m.lastW, m.lastH, w, rawVh)) {
         return;
@@ -334,7 +339,11 @@ export function Scroll3D({
       if (!force && !NATIVE_TOUCH_SCROLL && m.lastW > 0 && w < 768 && Math.abs(w - m.lastW) < 4 && Math.abs(rawVh - m.lastH) < m.lastH * 0.16) {
         return;
       }
-      const vh = NATIVE_TOUCH_SCROLL && isMobileTouchViewport() ? getStableViewportHeight(1) : rawVh;
+      const vh = TUNNEL_FIX_ENABLED
+        ? getHeroStableViewportHeight(1)
+        : NATIVE_TOUCH_SCROLL && isMobileTouchViewport()
+          ? getStableViewportHeight(1)
+          : rawVh;
       const r = trackEl.getBoundingClientRect();
       m.top = r.top + window.scrollY;
       m.maxScroll = Math.max(1, r.height - vh);
@@ -363,15 +372,17 @@ export function Scroll3D({
         timer = null;
         measure(false);
         syncScroll();
-      }, 140);
+      }, 150);
     };
     window.addEventListener("scroll", syncScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
+    window.visualViewport?.addEventListener("resize", onResize, { passive: true });
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
     ro?.observe(trackEl);
     return () => {
       window.removeEventListener("scroll", syncScroll);
       window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
       if (timer) clearTimeout(timer);
       ro?.disconnect();
     };
@@ -500,42 +511,48 @@ export function Scroll3D({
 
   return (
     <Scroll3DContext.Provider value={value}>
-      {/* Corridor poster backdrop removed completely from DOM after live WebGL 400ms crossfade */}
-      {!reduceMotion && !posterRemoved && (
-        <motion.div
-          ref={posterBackdropRef}
-          aria-hidden="true"
-          data-scene1-backdrop="true"
-          className="scene1-poster-layer pointer-events-none fixed inset-0 z-0"
-          style={{
-            opacity: heroBackdropFade,
-            visibility: inViewRef.current ? "visible" : "hidden",
-          }}
-        >
-          <img
-            src={DEFAULT_SCENE1_CONFIG.corridorPosterUrl}
-            alt=""
-            width={1280}
-            height={720}
-            decoding="async"
-            fetchPriority="high"
-            draggable={false}
-            className="h-full w-full object-cover object-center opacity-100 transition-opacity duration-300"
-            onError={(e) => {
-              e.currentTarget.style.opacity = "0";
+      <div data-scroll3d-root="true" className="relative w-full">
+        {/* Corridor poster backdrop removed completely from DOM after live WebGL 400ms crossfade */}
+        {!reduceMotion && !posterRemoved && (
+          <motion.div
+            ref={posterBackdropRef}
+            aria-hidden="true"
+            data-scene1-backdrop="true"
+            className="scene1-poster-layer pointer-events-none fixed inset-0 z-0"
+            style={{
+              opacity: heroBackdropFade,
+              visibility: inViewRef.current ? "visible" : "hidden",
             }}
-          />
-        </motion.div>
-      )}
-      {/* Single shared fixed WebGL2 canvas host using 100dvh to fill the viewport cleanly with zero white strip */}
-      <div
-        ref={sharedCanvasHostRef}
-        id="gz-shared-webgl-host"
-        data-scene1-canvas-host="true"
-        aria-hidden="true"
-        className="scene1-canvas-host pointer-events-none fixed inset-x-0 top-0 z-[1] gz-vh-100 w-full overflow-hidden"
-      />
-      {children}
+          >
+            <img
+              src={DEFAULT_SCENE1_CONFIG.corridorPosterUrl}
+              alt=""
+              width={1280}
+              height={720}
+              decoding="async"
+              fetchPriority="high"
+              draggable={false}
+              className="h-full w-full object-cover object-center opacity-100 transition-opacity duration-300"
+              onError={(e) => {
+                e.currentTarget.style.opacity = "0";
+              }}
+            />
+          </motion.div>
+        )}
+        {/* Single shared WebGL2 canvas host: pinned inside sticky 100svh under TUNNEL_FIX_ENABLED so mobile URL-bar changes never jump the Hero logo */}
+        <div
+          ref={sharedCanvasHostRef}
+          id="gz-shared-webgl-host"
+          data-scene1-canvas-host="true"
+          aria-hidden="true"
+          className={
+            TUNNEL_FIX_ENABLED
+              ? "scene1-canvas-host gz-hero-canvas-pin gz-hero-svh pointer-events-none z-[1] w-full overflow-hidden"
+              : "scene1-canvas-host pointer-events-none fixed inset-x-0 top-0 z-[1] gz-vh-100 w-full overflow-hidden"
+          }
+        />
+        {children}
+      </div>
     </Scroll3DContext.Provider>
   );
 }
@@ -588,8 +605,8 @@ export function Scroll3DStage({
   const clipPosClass = preview
     ? "pointer-events-none relative z-20 h-full w-full overflow-clip"
     : active
-      ? "pointer-events-none sticky top-0 z-20 gz-vh-100 w-full overflow-clip"
-      : "pointer-events-none relative z-20 gz-vh-100 gz-min-vh-100 w-full overflow-clip";
+      ? `pointer-events-none sticky top-0 z-20 ${TUNNEL_FIX_ENABLED ? "gz-hero-svh" : "gz-vh-100"} w-full overflow-clip`
+      : `pointer-events-none relative z-20 ${TUNNEL_FIX_ENABLED ? "gz-hero-svh" : "gz-vh-100"} gz-min-vh-100 w-full overflow-clip`;
 
   return (
     <div data-scroll3d-clip="true" className={clipPosClass}>

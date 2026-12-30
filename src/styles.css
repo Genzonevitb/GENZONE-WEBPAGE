@@ -178,6 +178,24 @@
 .gz-vh-100 {
   height: 100dvh;
 }
+.gz-hero-svh {
+  height: 100dvh;
+}
+.gz-hero-canvas-pin {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+}
+html[data-tunnel-fix="true"] .gz-hero-svh {
+  height: 100svh;
+  height: calc(var(--vh-hero-svh, 1svh) * 100);
+}
+html[data-tunnel-fix="true"] .gz-hero-canvas-pin {
+  position: sticky;
+  top: 0;
+  margin-bottom: -100svh;
+  margin-bottom: calc(var(--vh-hero-svh, 1svh) * -100);
+}
 .gz-min-vh-100 {
   min-height: 100dvh;
 }
@@ -192,8 +210,17 @@
   html[data-native-touch-scroll="true"] .gz-vh-100 {
     height: calc(var(--vh-stable, 1lvh) * 100);
   }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .gz-hero-svh {
+    height: calc(var(--vh-hero-svh, 1svh) * 100);
+  }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .gz-hero-canvas-pin {
+    margin-bottom: calc(var(--vh-hero-svh, 1svh) * -100);
+  }
   html[data-native-touch-scroll="true"] .gz-min-vh-100 {
     min-height: calc(var(--vh-stable, 1lvh) * 100);
+  }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .gz-min-vh-100 {
+    min-height: calc(var(--vh-hero-svh, 1svh) * 100);
   }
   html[data-native-touch-scroll="true"] .gz-mt-neg-vh-100 {
     margin-top: calc(var(--vh-stable, 1lvh) * -100);

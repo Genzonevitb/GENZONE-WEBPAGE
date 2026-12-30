@@ -6,12 +6,15 @@
  * resizes, and provides the optional `?debug=scroll` telemetry HUD.
  */
 
+import { TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
+
 export const NATIVE_TOUCH_SCROLL = true;
 
 let installed = false;
 let cleanupFn: (() => void) | null = null;
 let stableWidthPx = 0;
 let stableHeightPx = 0;
+let stableHeroSvhPx = 0;
 let activeProgrammaticCancel: (() => void) | null = null;
 let lastIntentionalScrollAt = 0;
 let lastIntentionalSource = "";
@@ -54,16 +57,55 @@ export function shouldIgnoreMobileResize(
   return Math.abs(nextW - prevW) <= 2 && Math.abs(nextH - prevH) < 120;
 }
 
+function readRawVisualHeight(): number {
+  if (typeof window === "undefined") return 900;
+  return (
+    window.visualViewport?.height ||
+    window.innerHeight ||
+    document.documentElement.clientHeight ||
+    900
+  );
+}
+
+function ensureInitialStableSizes(): void {
+  if (typeof window === "undefined") return;
+  if (stableWidthPx <= 0) {
+    stableWidthPx = window.innerWidth || document.documentElement.clientWidth || 1440;
+  }
+  const rawVisH = readRawVisualHeight();
+  if (stableHeroSvhPx <= 0) {
+    stableHeroSvhPx = Math.round(rawVisH);
+  }
+  if (stableHeightPx <= 0) {
+    const rawH = window.innerHeight || document.documentElement.clientHeight || rawVisH;
+    stableHeightPx = isMobileTouchViewport() ? measureLvhHeight(rawH) : rawH;
+  }
+}
+
 /**
  * Returns the stable viewport height in pixels (multiplied by `ratio`, e.g. 1.0 or 0.5).
  * When `NATIVE_TOUCH_SCROLL` is true on mobile/touch, returns the orientation-locked `--vh-stable * 100`.
  */
 export function getStableViewportHeight(ratio = 1): number {
   if (typeof window === "undefined") return 900 * ratio;
+  ensureInitialStableSizes();
   if (NATIVE_TOUCH_SCROLL && isMobileTouchViewport() && stableHeightPx > 0) {
     return stableHeightPx * ratio;
   }
   return (window.innerHeight || document.documentElement.clientHeight || 900) * ratio;
+}
+
+/**
+ * Returns the pinned hero/tunnel viewport height sourced from `window.visualViewport?.height || window.innerHeight`,
+ * locked per width/orientation so < 120px URL-bar transitions never rescale sticky stages or canvases.
+ */
+export function getHeroStableViewportHeight(ratio = 1): number {
+  if (typeof window === "undefined") return 900 * ratio;
+  ensureInitialStableSizes();
+  if (stableHeroSvhPx > 0) {
+    return stableHeroSvhPx * ratio;
+  }
+  return readRawVisualHeight() * ratio;
 }
 
 export function markProgrammaticScrollIntent(source: string): void {
@@ -96,14 +138,20 @@ function measureLvhHeight(fallbackH: number): number {
 function applyRootDataset(): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  root.dataset["tunnelFix"] = TUNNEL_FIX_ENABLED ? "true" : "false";
+  if (TUNNEL_FIX_ENABLED && stableHeroSvhPx > 0) {
+    root.style.setProperty("--vh-hero-svh", `${(stableHeroSvhPx * 0.01).toFixed(4)}px`);
+  } else {
+    root.style.removeProperty("--vh-hero-svh");
+  }
   if (!NATIVE_TOUCH_SCROLL) {
-    delete root.dataset.nativeTouchScroll;
-    delete root.dataset.mobileTouch;
+    delete root.dataset["nativeTouchScroll"];
+    delete root.dataset["mobileTouch"];
     root.style.removeProperty("--vh-stable");
     return;
   }
-  root.dataset.nativeTouchScroll = "true";
-  root.dataset.mobileTouch = isMobileTouchViewport() ? "true" : "false";
+  root.dataset["nativeTouchScroll"] = "true";
+  root.dataset["mobileTouch"] = isMobileTouchViewport() ? "true" : "false";
   if (stableHeightPx > 0) {
     root.style.setProperty("--vh-stable", `${(stableHeightPx * 0.01).toFixed(4)}px`);
   }
@@ -272,6 +320,7 @@ export function installMobileScrollStability(): () => void {
   const initH = window.innerHeight || document.documentElement.clientHeight || 900;
   stableWidthPx = initW;
   stableHeightPx = isMobileTouchViewport() ? measureLvhHeight(initH) : initH;
+  stableHeroSvhPx = Math.round(readRawVisualHeight());
   applyRootDataset();
 
   let resizeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -281,12 +330,14 @@ export function installMobileScrollStability(): () => void {
   const commitStableSize = (force = false) => {
     const nextW = window.innerWidth || document.documentElement.clientWidth || stableWidthPx;
     const nextH = window.innerHeight || document.documentElement.clientHeight || stableHeightPx;
+    const nextVisH = Math.round(readRawVisualHeight());
     const nextOrientation = nextW > nextH ? "landscape" : "portrait";
     const orientationChanged = nextOrientation !== lastOrientation;
     const widthChanged = Math.abs(nextW - stableWidthPx) > 2;
     const largeHeightChange = Math.abs(nextH - stableHeightPx) >= 120;
+    const largeHeroChange = Math.abs(nextVisH - stableHeroSvhPx) >= 120;
 
-    if (!force && !orientationChanged && !widthChanged && !largeHeightChange) {
+    if (!force && !orientationChanged && !widthChanged && !largeHeightChange && !largeHeroChange) {
       return;
     }
 
@@ -294,6 +345,9 @@ export function installMobileScrollStability(): () => void {
     lastOrientation = nextOrientation;
     if (orientationChanged || widthChanged || largeHeightChange || force) {
       stableHeightPx = isMobileTouchViewport() ? measureLvhHeight(nextH) : nextH;
+    }
+    if (orientationChanged || widthChanged || largeHeroChange || force) {
+      stableHeroSvhPx = nextVisH;
     }
     applyRootDataset();
   };
@@ -323,6 +377,7 @@ export function installMobileScrollStability(): () => void {
   };
 
   window.addEventListener("resize", onResize, { passive: true });
+  window.visualViewport?.addEventListener("resize", onResize, { passive: true });
   window.addEventListener("orientationchange", onOrientation, { passive: true });
   window.addEventListener("touchstart", onTouchCancelSmoothScroll, { passive: true });
   window.addEventListener("wheel", onTouchCancelSmoothScroll, { passive: true });
@@ -337,14 +392,17 @@ export function installMobileScrollStability(): () => void {
     cleanupFn = null;
     if (resizeTimer) clearTimeout(resizeTimer);
     window.removeEventListener("resize", onResize);
+    window.visualViewport?.removeEventListener("resize", onResize);
     window.removeEventListener("orientationchange", onOrientation);
     window.removeEventListener("touchstart", onTouchCancelSmoothScroll);
     window.removeEventListener("wheel", onTouchCancelSmoothScroll);
     teardownDebug?.();
     if (typeof document !== "undefined") {
-      delete document.documentElement.dataset.nativeTouchScroll;
-      delete document.documentElement.dataset.mobileTouch;
+      delete document.documentElement.dataset["nativeTouchScroll"];
+      delete document.documentElement.dataset["mobileTouch"];
+      delete document.documentElement.dataset["tunnelFix"];
       document.documentElement.style.removeProperty("--vh-stable");
+      document.documentElement.style.removeProperty("--vh-hero-svh");
     }
   };
 

@@ -18,6 +18,10 @@ html [data-scene2-mode="floating-tunnel"].s2-tunnel-track {
     height: calc(var(--vh-stable, 1lvh) * 500);
     margin-bottom: calc(var(--vh-stable, 1lvh) * -19);
   }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] [data-scene2-mode="floating-tunnel"].s2-tunnel-track {
+    height: calc(var(--vh-hero-svh, 1svh) * 500);
+    margin-bottom: calc(var(--vh-hero-svh, 1svh) * -19);
+  }
 }
 
 [data-scene2-mode="floating-tunnel"] .ft-sticky-stage {

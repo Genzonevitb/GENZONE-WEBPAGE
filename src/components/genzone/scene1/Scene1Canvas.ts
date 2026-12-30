@@ -10,6 +10,7 @@ import {
 } from "ogl";
 import {
   DEFAULT_SCENE1_CONFIG,
+  TUNNEL_FIX_ENABLED,
   detectInitialTier,
   hexToRgbVec,
   stepDownTier,
@@ -22,6 +23,7 @@ import { createCorridorScene, type CorridorQualityOverride } from "./corridor";
 import { sampleHeroTextSnapshot, type TextSnapshotInput } from "./textSampler";
 import {
   NATIVE_TOUCH_SCROLL,
+  getHeroStableViewportHeight,
   getStableViewportHeight,
   isMobileTouchViewport,
   shouldIgnoreMobileResize,
@@ -536,8 +538,9 @@ export async function mountScene1Engine(
 
   const updateViewportMetrics = () => {
     vw = container.clientWidth || window.innerWidth || 1440;
-    vh =
-      NATIVE_TOUCH_SCROLL && isMobileTouchViewport()
+    vh = TUNNEL_FIX_ENABLED
+      ? getHeroStableViewportHeight(1)
+      : NATIVE_TOUCH_SCROLL && isMobileTouchViewport()
         ? getStableViewportHeight(1)
         : (container.clientHeight || window.innerHeight || 900);
     const dpr = getEffectiveDpr();
@@ -1329,7 +1332,9 @@ export async function mountScene1Engine(
 
   const scheduleViewportUpdate = (force = false) => {
     const nextW = container.clientWidth || window.innerWidth || 1440;
-    const nextH = container.clientHeight || window.innerHeight || 900;
+    const nextH = TUNNEL_FIX_ENABLED
+      ? Math.round(window.visualViewport?.height || window.innerHeight || container.clientHeight || 900)
+      : (container.clientHeight || window.innerHeight || 900);
     // Ignore mobile browser URL-bar height-only jitters (< 120px height change with unchanged width)
     if (!force && shouldIgnoreMobileResize(lastSizedW, lastSizedH, nextW, nextH)) {
       return;
@@ -1355,6 +1360,7 @@ export async function mountScene1Engine(
 
   const onResize = () => scheduleViewportUpdate(false);
   window.addEventListener("resize", onResize);
+  window.visualViewport?.addEventListener("resize", onResize);
   const resizeObserver =
     typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => scheduleViewportUpdate(false)) : null;
   resizeObserver?.observe(container);
@@ -1484,6 +1490,7 @@ export async function mountScene1Engine(
     let corridorDolly = 0;
     let corridorFlare = 0;
     let corridorAlpha = 0;
+    let corridorFarScreenAlpha = TUNNEL_FIX_ENABLED ? 0 : 1;
     let pointerNormX = 0;
     let pointerNormY = 0;
 
@@ -1513,6 +1520,11 @@ export async function mountScene1Engine(
       corridorFlare = Math.sin(explodeT * Math.PI) * 0.85;
       // Keep Scene 1 corridor lit underneath while Scene 2 dissolves seamlessly over it (zero black dip!)
       corridorAlpha = 1;
+      corridorFarScreenAlpha = TUNNEL_FIX_ENABLED
+        ? !posterMode && (assemblyFired || Boolean(options.skipInitialAssembly))
+          ? smoothstep(0.18, 0.46, explodeT)
+          : 0
+        : 1;
 
       // Only advance the assembly clock once real logo particle buffers are uploaded
       // AND after the first logo frame has actually rendered at assemble = 0!
@@ -1699,6 +1711,7 @@ export async function mountScene1Engine(
         flare: corridorFlare,
         corridorAlpha,
         farScreenEnabled: cfg.flags.farScreenEnabled,
+        farScreenAlpha: corridorFarScreenAlpha,
       });
       gl.depthMask(true);
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1866,6 +1879,7 @@ export async function mountScene1Engine(
       if (posterDoneTimer) clearTimeout(posterDoneTimer);
       if (resizeTimer) clearTimeout(resizeTimer);
       window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
       resizeObserver?.disconnect();
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       canvas.removeEventListener("webglcontextrestored", handleContextRestored);

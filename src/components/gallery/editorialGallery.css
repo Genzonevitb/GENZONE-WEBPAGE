@@ -47,6 +47,21 @@
   html[data-native-touch-scroll="true"] .eg-gallery-spy-sentinel {
     top: calc(var(--vh-stable, 1lvh) * 34);
   }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-track {
+    height: calc(var(--vh-hero-svh, var(--vh-stable, 1svh)) * 185);
+    margin-top: calc(var(--vh-hero-svh, var(--vh-stable, 1svh)) * -100);
+  }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-sticky-stage,
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-stage0,
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-mobile-split-wrap,
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-stage1-fx,
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-stage2,
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-stage3 {
+    height: calc(var(--vh-hero-svh, var(--vh-stable, 1svh)) * 100);
+  }
+  html[data-native-touch-scroll="true"][data-tunnel-fix="true"] .eg-gallery-spy-sentinel {
+    top: calc(var(--vh-hero-svh, var(--vh-stable, 1svh)) * 34);
+  }
 }
 
 .eg-sticky-stage {
