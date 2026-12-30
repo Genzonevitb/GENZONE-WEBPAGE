@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Calendar, Home, Images, MessageSquare, Sparkles, Users } from "lucide-react";
 import { Dock, DockIcon, DockItem, DockLabel } from "@/components/ui/dock";
-import { navItems } from "@/content/genzone";
 import { useSiteConfig } from "@/lib/config-context";
+import { resolveNavConfig, type NavSectionId } from "@/lib/siteConfigResolvers";
 import {
   NATIVE_TOUCH_SCROLL,
   getStableViewportHeight,
@@ -11,7 +11,7 @@ import {
   registerCancellableSmoothScroll,
 } from "@/lib/mobileScrollStability";
 
-const NAV_ICONS: Record<(typeof navItems)[number]["id"], typeof Home> = {
+const NAV_ICONS: Record<NavSectionId, typeof Home> = {
   home: Home,
   about: Sparkles,
   events: Calendar,
@@ -27,6 +27,7 @@ export function Nav() {
   const [isUltraNarrow, setIsUltraNarrow] = useState(false);
 
   const config = useSiteConfig();
+  const visibleNavItems = resolveNavConfig(config).filter((item) => item.visible);
   const siteId = (config["site_identity"] as any) ?? {};
   const logoUrl = siteId.logo_url || (config["logo_url"] as string) || null;
   const clubName = siteId.club_name || (config["club_name"] as string) || "GenZone";
@@ -49,7 +50,7 @@ export function Nav() {
       const homeActive = emergeEl ? emergeEl.dataset["emergeActive"] !== "true" : true;
       const mid = NATIVE_TOUCH_SCROLL ? getStableViewportHeight(0.48) : window.innerHeight * 0.48;
       let picked: string | null = null;
-      for (const n of navItems) {
+      for (const n of visibleNavItems) {
         if (n.id === "about" && emergeEl && homeActive) continue;
         const el = document.getElementById(n.id);
         if (!el) continue;
@@ -65,7 +66,7 @@ export function Nav() {
     };
 
     const obs = new IntersectionObserver(() => syncSpy(), { rootMargin: "-45% 0px -50% 0px" });
-    navItems.forEach((n) => {
+    visibleNavItems.forEach((n) => {
       const el = document.getElementById(n.id);
       if (el) obs.observe(el);
     });
@@ -77,7 +78,7 @@ export function Nav() {
       window.removeEventListener("scroll", syncSpy);
       window.removeEventListener("gz:emerge-change", syncSpy);
     };
-  }, []);
+  }, [visibleNavItems.map((n) => `${n.id}:${n.visible}`).join(",")]);
 
   const scrollToSection = (e: React.MouseEvent<HTMLElement>, id: string) => {
     e.preventDefault();
@@ -171,7 +172,7 @@ export function Nav() {
           distance={isCompact ? 90 : 140}
           className="gap-1.5 rounded-2xl border border-white/15 bg-background/75 px-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl md:gap-2.5 md:px-3.5"
         >
-          {navItems.map((n) => {
+          {visibleNavItems.map((n) => {
             const Icon = NAV_ICONS[n.id] ?? Home;
             const isActive = active === n.id;
             return (

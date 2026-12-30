@@ -6,7 +6,7 @@
  * resizes, and provides the optional `?debug=scroll` telemetry HUD.
  */
 
-import { TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
+import { EDITORIAL_TYPE_ENABLED, TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
 
 export const NATIVE_TOUCH_SCROLL = true;
 
@@ -139,6 +139,7 @@ function applyRootDataset(): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset["tunnelFix"] = TUNNEL_FIX_ENABLED ? "true" : "false";
+  root.dataset["editorialType"] = EDITORIAL_TYPE_ENABLED ? "true" : "false";
   if (TUNNEL_FIX_ENABLED && stableHeroSvhPx > 0) {
     root.style.setProperty("--vh-hero-svh", `${(stableHeroSvhPx * 0.01).toFixed(4)}px`);
   } else {

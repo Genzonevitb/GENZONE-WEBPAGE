@@ -4,6 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react';
 import { CircularGallery } from './CircularGallery';
 import CoverflowCarousel, { type CoverflowCarouselItem } from '@/components/ui/coverflow-carousel';
+import { useSiteConfig } from '@/lib/config-context';
+import { resolveSiteFlags } from '@/lib/siteConfigResolvers';
 import './GalleryShowcase.css';
 
 export const GALLERY_PARALLAX_ENABLED = true;
@@ -105,6 +107,8 @@ export function GalleryShowcase({
   const [isEnlarged, setIsEnlarged] = useState(false);
   const reduceMotion = useReducedMotion();
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const siteConfig = useSiteConfig();
+  const parallaxEnabled = GALLERY_PARALLAX_ENABLED && resolveSiteFlags(siteConfig).galleryParallaxEnabled;
 
   useEffect(() => {
     setMounted(true);
@@ -136,7 +140,7 @@ export function GalleryShowcase({
 
   // Lock body scroll and listen for Escape while the legacy album modal / lightbox is open
   useEffect(() => {
-    if (GALLERY_PARALLAX_ENABLED || !selectedAlbum || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    if (parallaxEnabled || !selectedAlbum || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -227,7 +231,7 @@ export function GalleryShowcase({
         )}
       </div>
 
-      {mounted && GALLERY_PARALLAX_ENABLED && selectedAlbum && (
+      {mounted && parallaxEnabled && selectedAlbum && (
         <Suspense fallback={null}>
           <AlbumParallaxViewer
             album={selectedAlbum}
@@ -243,7 +247,7 @@ export function GalleryShowcase({
       )}
 
       {mounted &&
-        !GALLERY_PARALLAX_ENABLED &&
+        !parallaxEnabled &&
         selectedAlbum &&
         typeof document !== 'undefined' &&
         createPortal(

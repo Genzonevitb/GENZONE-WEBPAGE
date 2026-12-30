@@ -19,10 +19,12 @@ import GridMotion from "@/components/gallery/GridMotion";
 
 export const EDITORIAL_GALLERY_ENABLED = true;
 export const EDITORIAL_PANEL_ENABLED = true;
+import { EDITORIAL_TYPE_ENABLED } from "./scene1/config";
 import { supabase } from "@/lib/supabase";
 import { accentBg, accentBorder, accentText, Reveal, SectionTag, SplitHeading } from "./shared";
 import { AboutCubeSection } from "./AboutCubeSection";
 import { useSiteConfig } from "@/lib/config-context";
+import { resolveSiteFlags } from "@/lib/siteConfigResolvers";
 import { Map, MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/mapcn-marker-tooltip";
 import {
   X,
@@ -1338,6 +1340,8 @@ export function Gallery() {
   const [photos, setPhotos] = useState<DbGallery[]>([]);
   const [albums, setAlbums] = useState<DbAlbum[]>([]);
   const settings = useSettings(["gallery_label", "gallery_heading"]);
+  const siteConfig = useSiteConfig();
+  const flags = resolveSiteFlags(siteConfig);
 
   useEffect(() => {
     supabase
@@ -1420,7 +1424,7 @@ export function Gallery() {
     return [];
   }, [albums, photos]);
 
-  if (EDITORIAL_GALLERY_ENABLED) {
+  if (EDITORIAL_GALLERY_ENABLED && flags.editorialGalleryEnabled) {
     return (
       <EditorialGallery
         photos={photos}
@@ -1434,7 +1438,11 @@ export function Gallery() {
   return (
     <section
       id="gallery"
-      className="relative bg-charcoal overflow-hidden px-5 pt-24 pb-16 scroll-mt-16 sm:pt-28 sm:pb-24 md:px-16 md:pt-36 md:pb-40"
+      className={
+        EDITORIAL_TYPE_ENABLED
+          ? "relative bg-charcoal overflow-hidden px-5 pt-28 pb-16 scroll-mt-20 sm:pt-32 sm:pb-24 md:px-16 md:pt-36 md:pb-40"
+          : "relative bg-charcoal overflow-hidden px-5 pt-24 pb-16 scroll-mt-16 sm:pt-28 sm:pb-24 md:px-16 md:pt-36 md:pb-40"
+      }
     >
       {backgroundItems.length > 0 && (
         <div
@@ -1462,11 +1470,15 @@ export function Gallery() {
       )}
 
       <div className="relative z-10">
-        <SectionTag n="03" label={label} />
+        <SectionTag n="03" label={EDITORIAL_TYPE_ENABLED ? label.replace(/\/\/+/g, "·") : label} />
         <div className="mb-8 flex flex-col justify-between gap-6 md:mb-12 md:flex-row md:items-end md:gap-8">
           <SplitHeading
             text={heading}
-            className="font-display text-3xl sm:text-5xl font-black uppercase md:text-8xl break-words drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+            className={
+              EDITORIAL_TYPE_ENABLED
+                ? "font-editorial-display text-4xl sm:text-6xl font-bold normal-case tracking-[-0.02em] md:text-8xl break-words drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+                : "font-display text-3xl sm:text-5xl font-black uppercase md:text-8xl break-words drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+            }
           />
         </div>
 
@@ -2578,12 +2590,13 @@ export function Panel({
     }
   }, [config]);
 
+  const flags = resolveSiteFlags(config);
   const label = settings["panel_label"] || "Meet the Panel";
   const heading = settings["panel_heading"] || "The people behind the noise.";
 
   return (
     <>
-      {EDITORIAL_PANEL_ENABLED ? (
+      {EDITORIAL_PANEL_ENABLED && flags.editorialPanelEnabled ? (
         <EditorialPanel
           members={members as unknown as EditorialPanelMember[]}
           label={label}

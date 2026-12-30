@@ -188,6 +188,8 @@ interface FormState {
   accent: string
   is_published: boolean
   registration_open: boolean
+  form_mode: string
+  max_seats: string
   google_form_url: string
   register_button_label: string
   closed_label: string
@@ -231,6 +233,8 @@ const EMPTY_FORM: FormState = {
   accent: 'cyan',
   is_published: false,
   registration_open: true,
+  form_mode: 'external',
+  max_seats: '',
   google_form_url: '',
   register_button_label: 'Register Now',
   closed_label: 'Registration Closed',
@@ -318,6 +322,8 @@ export default function Events() {
       accent: event.accent ?? 'cyan',
       is_published: event.is_published,
       registration_open: event.registration_open ?? true,
+      form_mode: event.form_mode || 'external',
+      max_seats: event.max_seats != null ? String(event.max_seats) : '',
       google_form_url: event.google_form_url ?? '',
       register_button_label: event.register_button_label ?? 'Register Now',
       closed_label: event.closed_label ?? 'Registration Closed',
@@ -434,6 +440,8 @@ export default function Events() {
         accent: form.accent,
         is_published: form.is_published,
         registration_open: form.registration_open,
+        form_mode: form.form_mode || 'external',
+        max_seats: form.max_seats.trim() ? Number(form.max_seats.trim()) : null,
         google_form_url: form.google_form_url.trim() || null,
         register_button_label: form.register_button_label.trim() || 'Register Now',
         closed_label: form.closed_label.trim() || 'Registration Closed',
@@ -545,6 +553,12 @@ export default function Events() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/events/registrations"
+            className="flex items-center gap-2 bg-background border border-border hover:border-cyan/60 text-white font-mono text-xs px-4 py-2.5 rounded-xl transition-all"
+          >
+            Registrations
+          </Link>
           <Link
             to="/events/newspaper"
             className="flex items-center gap-2 bg-background border border-border hover:border-cyan/60 text-white font-mono text-xs px-4 py-2.5 rounded-xl transition-all"
@@ -678,6 +692,13 @@ export default function Events() {
                     {/* Sticky actions */}
                     <td className="px-4 py-3 sticky right-0 bg-charcoal group-hover:bg-background/40 transition-colors">
                       <div className="flex items-center justify-end gap-2">
+                        <Link
+                          to={`/events/registrations?event=${event.id}`}
+                          title="View registrations & form builder"
+                          className="px-2 py-1 rounded-lg font-mono text-[10px] border border-border text-muted-foreground hover:text-cyan hover:border-cyan/40 transition-all"
+                        >
+                          Form / List
+                        </Link>
                         <button
                           onClick={() => openEdit(event)}
                           title="Edit event"
@@ -1212,6 +1233,51 @@ export default function Events() {
                     />
                   </button>
                 </div>
+
+                {/* Form Mode + Max Seats */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-mono text-[10px] text-muted-foreground uppercase tracking-widest mb-1.5">
+                      Registration Mode
+                    </label>
+                    <select
+                      value={form.form_mode}
+                      onChange={(e) => setForm({ ...form, form_mode: e.target.value })}
+                      className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-cyan/50 focus:border-cyan transition-all"
+                    >
+                      <option value="external">Google Form / External Link</option>
+                      <option value="builtin">Built-in Registration Modal</option>
+                      <option value="none">No Form / Info Only</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] text-muted-foreground uppercase tracking-widest mb-1.5">
+                      Max Seats (blank = unlimited)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={form.max_seats}
+                      onChange={(e) => setForm({ ...form, max_seats: e.target.value })}
+                      className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-cyan/50 focus:border-cyan transition-all"
+                      placeholder="e.g. 120"
+                    />
+                  </div>
+                </div>
+
+                {form.form_mode === 'builtin' && editing && (
+                  <div className="flex items-center justify-between rounded-xl border border-cyan/35 bg-cyan/[0.06] px-4 py-3">
+                    <div className="font-mono text-xs text-white">
+                      Built-in form fields &amp; attendee submissions
+                    </div>
+                    <Link
+                      to={`/events/registrations?event=${editing.id}&builder=1`}
+                      className="rounded-lg border border-cyan/50 bg-cyan/15 px-3 py-1.5 font-mono text-xs text-cyan hover:bg-cyan/25"
+                    >
+                      Open Form Builder →
+                    </Link>
+                  </div>
+                )}
 
                 {/* Google Form URL */}
                 <div>

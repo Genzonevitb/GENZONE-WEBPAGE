@@ -222,6 +222,18 @@ export default function Dashboard() {
             <UserPlus size={16} />
             Add Member
           </Link>
+          <Link
+            to="/events/registrations"
+            className="flex items-center gap-2 bg-charcoal border border-border hover:border-cyan/60 text-white font-mono text-sm px-5 py-3 rounded-xl transition-all hover:bg-cyan/10"
+          >
+            Registrations &amp; Forms
+          </Link>
+          <Link
+            to="/settings/editorial"
+            className="flex items-center gap-2 bg-charcoal border border-border hover:border-pink/60 text-white font-mono text-sm px-5 py-3 rounded-xl transition-all hover:bg-pink/10"
+          >
+            Editorial Copy &amp; Flags
+          </Link>
         </div>
       </div>
 

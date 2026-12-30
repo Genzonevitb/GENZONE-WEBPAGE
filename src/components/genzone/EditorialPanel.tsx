@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
+import { useSiteConfig } from "@/lib/config-context";
+import {
+  resolvePanelEditorialConfig,
+  type PanelEditorialConfig,
+} from "@/lib/siteConfigResolvers";
 import "./editorialPanel.css";
 
 export interface EditorialPanelMember {
@@ -310,11 +315,13 @@ function FacultyCard({
   member,
   index,
   reduceMotion,
+  panelCfg,
   onOpen,
 }: {
   member: EditorialPanelMember;
   index: number;
   reduceMotion: boolean;
+  panelCfg: PanelEditorialConfig;
   onOpen: () => void;
 }) {
   const { ref, revealed, settled } = useRevealOnce<HTMLButtonElement>(reduceMotion);
@@ -360,9 +367,9 @@ function FacultyCard({
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-white/55">
-          <span>VIT BHOPAL</span>
+          <span>{panelCfg.facultyLocationTag}</span>
           <span className="text-[#00d25b] transition-transform duration-300 group-hover:translate-x-1">
-            ID CARD →
+            {panelCfg.facultyCtaLabel} →
           </span>
         </div>
       </div>
@@ -437,11 +444,13 @@ function TeamSplitCard({
   teamCard,
   index,
   reduceMotion,
+  panelCfg,
   onOpenMember,
 }: {
   teamCard: EditorialPanelMember;
   index: number;
   reduceMotion: boolean;
+  panelCfg: PanelEditorialConfig;
   onOpenMember: (member: EditorialPanelMember, initialIndex: number) => void;
 }) {
   const { ref, revealed, settled } = useRevealOnce<HTMLDivElement>(reduceMotion);
@@ -468,7 +477,11 @@ function TeamSplitCard({
           </h3>
         </div>
         <span className="shrink-0 rounded-full border border-[#00c4ff]/35 bg-[#00c4ff]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#00c4ff]">
-          {hasThreeSlices ? `${subMembers.length} LEADS` : coLead ? "LEAD / CO-LEAD" : "LEAD"}
+          {hasThreeSlices
+            ? `${subMembers.length} ${panelCfg.leadBadgeLabel}S`
+            : coLead
+              ? `${panelCfg.leadBadgeLabel} / ${panelCfg.coLeadBadgeLabel}`
+              : panelCfg.leadBadgeLabel}
         </span>
       </div>
 
@@ -500,7 +513,7 @@ function TeamSplitCard({
                 <div className="ep-half-scrim" aria-hidden="true" />
                 <div className={`ep-tri-caption-${sIdx}`}>
                   <span className="block font-mono text-[8px] sm:text-[9px] font-semibold uppercase tracking-[0.12em] text-[#00c4ff]">
-                    {sIdx === 0 ? "LEAD" : "CO-LEAD"}
+                    {sIdx === 0 ? panelCfg.leadBadgeLabel : panelCfg.coLeadBadgeLabel}
                   </span>
                   <span className="block truncate font-display text-xs sm:text-sm font-black uppercase leading-tight text-white">
                     <AnagramText
@@ -532,7 +545,7 @@ function TeamSplitCard({
                 <div className="ep-half-scrim" aria-hidden="true" />
                 <div className="ep-half-caption-left">
                   <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#00c4ff]">
-                    LEAD
+                    {panelCfg.leadBadgeLabel}
                   </span>
                   <span className="block truncate font-display text-sm sm:text-base font-black uppercase leading-tight text-white">
                     <AnagramText
@@ -562,7 +575,7 @@ function TeamSplitCard({
                 <div className="ep-half-scrim" aria-hidden="true" />
                 <div className="ep-half-caption-right">
                   <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#00c4ff]">
-                    CO-LEAD
+                    {panelCfg.coLeadBadgeLabel}
                   </span>
                   <span className="block truncate font-display text-sm sm:text-base font-black uppercase leading-tight text-white">
                     <AnagramText
@@ -588,7 +601,7 @@ function TeamSplitCard({
               <div className="ep-half-scrim" aria-hidden="true" />
               <div className="ep-single-caption">
                 <span className="block font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#00c4ff]">
-                  LEAD
+                  {panelCfg.leadBadgeLabel}
                 </span>
                 <span className="block truncate font-display text-sm sm:text-base font-black uppercase leading-tight text-white">
                   <AnagramText
@@ -672,6 +685,8 @@ export function EditorialPanel({
   onOpenMember,
 }: EditorialPanelProps) {
   const reduceMotion = Boolean(useReducedMotion());
+  const siteConfig = useSiteConfig();
+  const panelCfg = resolvePanelEditorialConfig(siteConfig);
 
   const { faculty, corePanel, teamCards } = useMemo(() => {
     const fac: EditorialPanelMember[] = [];
@@ -723,10 +738,10 @@ export function EditorialPanel({
             <div className="ep-group-bar">
               <div className="ep-eyebrow text-[#00d25b]">
                 <span className="ep-dot ep-dot-green" />
-                <span>FACULTY COORDINATORS</span>
+                <span>{panelCfg.facultyKicker}</span>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-                {String(faculty.length).padStart(2, "0")} ADVISORS
+                {String(faculty.length).padStart(2, "0")} {panelCfg.facultyCountSuffix}
               </span>
             </div>
 
@@ -737,6 +752,7 @@ export function EditorialPanel({
                   member={m}
                   index={idx}
                   reduceMotion={reduceMotion}
+                  panelCfg={panelCfg}
                   onOpen={() => onOpenMember(m, 0)}
                 />
               ))}
@@ -751,12 +767,12 @@ export function EditorialPanel({
               <div>
                 <div className="ep-eyebrow text-[#00c4ff]">
                   <span className="ep-dot ep-dot-blue" />
-                  <span>EXECUTIVE BOARD</span>
+                  <span>{panelCfg.coreKicker}</span>
                 </div>
-                <h2 className="ep-heading mt-3">THE CORE PANEL.</h2>
+                <h2 className="ep-heading mt-3">{panelCfg.coreHeading}</h2>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-                {String(corePanel.length).padStart(2, "0")} EXECUTIVES
+                {String(corePanel.length).padStart(2, "0")} {panelCfg.coreCountSuffix}
               </span>
             </div>
 
@@ -781,12 +797,12 @@ export function EditorialPanel({
               <div>
                 <div className="ep-eyebrow text-[#00c4ff]">
                   <span className="ep-dot ep-dot-blue" />
-                  <span>TEAM LEADS</span>
+                  <span>{panelCfg.teamsKicker}</span>
                 </div>
-                <h2 className="ep-heading mt-3">THE DOMAIN HEADS.</h2>
+                <h2 className="ep-heading mt-3">{panelCfg.teamsHeading}</h2>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-                {String(teamCards.length).padStart(2, "0")} TEAMS
+                {String(teamCards.length).padStart(2, "0")} {panelCfg.teamsCountSuffix}
               </span>
             </div>
 
@@ -797,6 +813,7 @@ export function EditorialPanel({
                   teamCard={teamCard}
                   index={idx}
                   reduceMotion={reduceMotion}
+                  panelCfg={panelCfg}
                   onOpenMember={(card, initialIdx) => onOpenMember(card, initialIdx)}
                 />
               ))}

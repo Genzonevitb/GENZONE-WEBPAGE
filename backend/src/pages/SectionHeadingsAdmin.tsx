@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { Save } from 'lucide-react'
+import SectionEditorialControls from '@/components/SectionEditorialControls'
 
 const SECTION_KEYS = [
   'gallery_label', 'gallery_heading',
@@ -78,7 +79,7 @@ export default function SectionHeadingsAdmin() {
   )
 
   return (
-    <div className="p-6 md:p-10 max-w-2xl mx-auto">
+    <div className="p-6 md:p-10 max-w-5xl mx-auto space-y-8">
       <div className="mb-10">
         <p className="font-mono text-xs text-cyan tracking-[0.3em] uppercase mb-2">08 — Sections</p>
         <h1 className="font-display text-3xl font-black uppercase">Section Headings</h1>
@@ -134,6 +135,8 @@ export default function SectionHeadingsAdmin() {
           {saving ? 'Saving…' : `Save All${Object.keys(changed).length > 0 ? ` (${Object.keys(changed).length})` : ''}`}
         </button>
       </div>
+
+      <SectionEditorialControls />
     </div>
   )
 }

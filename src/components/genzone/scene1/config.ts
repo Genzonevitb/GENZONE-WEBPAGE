@@ -7,6 +7,7 @@ export const SCENE1_AIR_DUST_ENABLED = false;
 export const SCENE1_HEADLINE_ENABLED = true;
 export const SCENE1_FAR_SCREEN_ENABLED = true;
 export const TUNNEL_FIX_ENABLED = true;
+export const EDITORIAL_TYPE_ENABLED = true;
 
 export interface Scene1StrandConfig {
   radiusMul: number;

@@ -1,6 +1,7 @@
 import { motion, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSiteConfig, useText } from "@/lib/config-context";
+import { resolveScene1RuntimeConfig, resolveSiteFlags } from "@/lib/siteConfigResolvers";
 import { useGestureShape } from "@/hooks/useGestureShape";
 import { DEFAULT_EASTER_EGG_MESSAGES, EasterEggModal } from "@/components/genzone/EasterEggModal";
 import { useScroll3D } from "@/components/genzone/Scroll3D";
@@ -164,6 +165,13 @@ export function Scene1Hero({
   const visitStateRef = useRef<EggVisitState>({ lastTier: 0, counts: [0, 0, 0] });
 
   const siteConf = useSiteConfig();
+  const flags = resolveSiteFlags(siteConf);
+  const scene1Runtime = resolveScene1RuntimeConfig(siteConf);
+  const headlineEnabled = SCENE1_HEADLINE_ENABLED && flags.scene1HeadlineEnabled;
+  const scene1RuntimeRef = useRef(scene1Runtime);
+  scene1RuntimeRef.current = scene1Runtime;
+  const farScreenFlagRef = useRef(flags.scene1FarScreenEnabled);
+  farScreenFlagRef.current = flags.scene1FarScreenEnabled;
   const heroConf = (siteConf["hero_config"] as Record<string, unknown> | undefined) ?? {};
   const introConf = (siteConf["intro_config"] as Record<string, unknown> | undefined) ?? {};
   const siteId = (siteConf["site_identity"] as Record<string, unknown> | undefined) ?? {};
@@ -192,7 +200,7 @@ export function Scene1Hero({
     (typeof rawSiteLogo === "string" && rawSiteLogo) ||
     (typeof siteConf["logo_url"] === "string" && (siteConf["logo_url"] as string)) ||
     null;
-  const effectiveFallbackImg = !logoError && logoUrl ? logoUrl : DEFAULT_SCENE1_CONFIG.fallbackRasterLogo;
+  const effectiveFallbackImg = !logoError && logoUrl ? logoUrl : scene1Runtime.fallbackLogoUrl;
   const showLogoBadge = !!effectiveFallbackImg;
 
   // Generate alpha-transparent logo cutout for static/reduced-motion fallback so no dark disc shows over the corridor
@@ -342,7 +350,7 @@ export function Scene1Hero({
     let cancelled = false;
     let completed = false;
     let instance: Scene1EngineHandle | null = null;
-    const initialLogo = logoUrl || readCachedLogoUrl() || DEFAULT_SCENE1_CONFIG.fallbackRasterLogo;
+    const initialLogo = logoUrl || readCachedLogoUrl() || scene1RuntimeRef.current.fallbackLogoUrl;
 
     getEngineModule()
       .then(({ mountScene1Engine }) => {
@@ -352,12 +360,31 @@ export function Scene1Hero({
         } catch {
           // ignore
         }
+        const rtCfg = scene1RuntimeRef.current;
+        const mergedConfig = {
+          ...DEFAULT_SCENE1_CONFIG,
+          flags: {
+            ...DEFAULT_SCENE1_CONFIG.flags,
+            farScreenEnabled:
+              DEFAULT_SCENE1_CONFIG.flags.farScreenEnabled && farScreenFlagRef.current,
+          },
+          fallbackRasterLogo: rtCfg.fallbackLogoUrl,
+          corridorPosterUrl: rtCfg.corridorPosterUrl,
+          corridor: {
+            ...DEFAULT_SCENE1_CONFIG.corridor,
+            ribbonOpacityDesktop: rtCfg.ribbonOpacityDesktop,
+            ribbonOpacityMobile: rtCfg.ribbonOpacityMobile,
+            grainOpacity: rtCfg.grainOpacity,
+            fogDensity: rtCfg.fogDensity,
+            farScreenBrightness: rtCfg.farScreenBrightness,
+          },
+        };
         return mountScene1Engine(host, {
           logoUrl: initialLogo,
           initialWords: [],
           assemblyDurationMs,
           skipInitialAssembly,
-          config: DEFAULT_SCENE1_CONFIG,
+          config: mergedConfig,
           callbacks: {
             onTierChange: (t) => {
               if (!cancelled && mountedSessionRef.current === mySession) setTier(t);
@@ -639,7 +666,7 @@ export function Scene1Hero({
 
   // Capture live DOM h1 + subtitle metrics so WebGL text particles match pixel-for-pixel at explosion
   const sendTextSnapshot = useCallback(() => {
-    if (!SCENE1_HEADLINE_ENABLED) return;
+    if (!headlineEnabled) return;
     const engine = engineRef.current;
     const root = rootRef.current;
     const h1 = h1Ref.current;
@@ -674,7 +701,7 @@ export function Scene1Hero({
       h1FontPx,
       subFontPx,
     });
-  }, [lines, subtitle, logoPx]);
+  }, [lines, subtitle, logoPx, headlineEnabled]);
 
   useEffect(() => {
     if (!assembled || fallbackMode) return;
@@ -759,7 +786,7 @@ export function Scene1Hero({
           className="scene1-poster-layer pointer-events-none absolute inset-0 z-0"
         >
           <img
-            src={DEFAULT_SCENE1_CONFIG.corridorPosterUrl}
+            src={scene1Runtime.corridorPosterUrl}
             alt=""
             width={1280}
             height={720}
@@ -822,7 +849,7 @@ export function Scene1Hero({
         className="pointer-events-none absolute inset-0 z-10"
         style={{ opacity: posterCaptureMode ? 0 : assembled ? 1 : 0 }}
       >
-        {SCENE1_HEADLINE_ENABLED ? (
+        {headlineEnabled ? (
           <motion.div
             data-scene1-copy-wrap="true"
             className="scene1-copy-scrim pointer-events-none absolute left-1/2 flex w-[min(92vw,46rem)] -translate-x-1/2 flex-col items-center gap-2.5 rounded-3xl px-5 py-3 sm:gap-3"

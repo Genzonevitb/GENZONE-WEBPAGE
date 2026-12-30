@@ -3,8 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalScroll3D } from "@/components/genzone/Scroll3D";
 import { supabase } from "@/lib/supabase";
 import { useSiteConfig } from "@/lib/config-context";
+import { resolveScene2TvConfig } from "@/lib/siteConfigResolvers";
 import { sortVisibleVoices, type AboutVoiceMessage } from "@/content/aboutVoices";
-import { TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
+import { EDITORIAL_TYPE_ENABLED, TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
+import { getEditorialCopy, useEditorialCopy, type EditorialCopyBundle } from "./editorialCopy";
 import {
   NATIVE_TOUCH_SCROLL,
   getHeroStableViewportHeight,
@@ -35,21 +37,27 @@ const PORTAL_OPEN_END = 0.57; // Completes full-bleed portal takeover across the
 
 type BeatKind = "heading" | "section" | "leader" | "portal";
 
+type AccentKey = "cyan" | "amber" | "pink";
+
 interface StoryBeat {
   id: string;
   chapter: number;
   kind: BeatKind;
+  accentKey: AccentKey;
   title: string;
   category: string;
   venue: string;
   year: string;
   dotColor: string;
+  kickerNum?: string;
+  kickerLabel?: string;
   chapterLabel?: string;
   subtitle?: string;
   headline?: string;
   body?: string;
   extraCards?: readonly Scene2InfoCard[];
   roleBadge?: string;
+  counterLabel?: string;
   quote?: string;
   attributionName?: string;
   attributionRole?: string;
@@ -59,11 +67,16 @@ interface ChapterHeadingCfg {
   chapter: number;
   heroIndex: number;
   activeUntil: number;
+  accentKey: AccentKey;
+  kickerNum: string;
+  kickerLabel: string;
   kicker: string;
   heading: string;
   subtitle: string;
   showScrollCue: boolean;
 }
+
+const CHAPTER_ACCENTS: readonly AccentKey[] = ["cyan", "amber", "pink", "cyan", "amber"];
 
 function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
@@ -100,6 +113,7 @@ const SECTION_META: ReadonlyArray<{ headlineFallback: string; venue: string; yea
 function buildNarrativeStructure(
   cards: readonly Scene2InfoCard[],
   messages: readonly AboutVoiceMessage[],
+  editorialCopy: EditorialCopyBundle,
 ): { headings: ChapterHeadingCfg[]; beats: StoryBeat[]; portalBeatIndex: number } {
   const primaryCards = cards.slice(0, 4);
   const extraCards = cards.slice(4);
@@ -110,6 +124,8 @@ function buildNarrativeStructure(
     const chapterNum = idx + 1;
     const num = (card.number || String(chapterNum).padStart(2, "0")).trim();
     const meta = SECTION_META[idx] ?? SECTION_META[0]!;
+    const edSlide = editorialCopy.slides[idx] ?? editorialCopy.slides[0]!;
+    const accentKey = CHAPTER_ACCENTS[idx] ?? "cyan";
     const heroIndex = beats.length;
     const sectionIndex = heroIndex + 1;
 
@@ -117,9 +133,24 @@ function buildNarrativeStructure(
       chapter: chapterNum,
       heroIndex,
       activeUntil: sectionIndex,
-      kicker: `${num} · GENZONE COLLECTIVE`,
-      heading: idx === 0 ? "ABOUT US" : card.title.toUpperCase(),
-      subtitle: card.teaser || "GenZone",
+      accentKey,
+      kickerNum: num,
+      kickerLabel: edSlide.kickerLabel,
+      kicker: EDITORIAL_TYPE_ENABLED ? `${num} ${edSlide.kickerLabel}` : `${num} · GENZONE COLLECTIVE`,
+      heading: EDITORIAL_TYPE_ENABLED
+        ? idx === 0
+          ? "About Us"
+          : card.title
+        : idx === 0
+          ? "ABOUT US"
+          : card.title.toUpperCase(),
+      subtitle: EDITORIAL_TYPE_ENABLED
+        ? editorialCopy.variant === "A" || editorialCopy.variant === "B"
+          ? idx === 0
+            ? editorialCopy.introSubtitle
+            : edSlide.subhead
+          : card.teaser || (idx === 0 ? editorialCopy.introSubtitle : edSlide.subhead)
+        : card.teaser || "GenZone",
       showScrollCue: idx === 0,
     });
 
@@ -127,10 +158,11 @@ function buildNarrativeStructure(
       id: String(heroIndex).padStart(2, "0"),
       chapter: chapterNum,
       kind: "heading",
+      accentKey,
       title: idx === 0 ? "About Us" : card.title,
-      category: `${num} · ${card.title.toUpperCase()}`,
+      category: EDITORIAL_TYPE_ENABLED ? `${num} ${edSlide.kickerLabel}` : `${num} · ${card.title.toUpperCase()}`,
       venue: "HEADING",
-      year: (card.teaser || "GENZONE").toUpperCase(),
+      year: EDITORIAL_TYPE_ENABLED ? edSlide.kickerLabel : (card.teaser || "GENZONE").toUpperCase(),
       dotColor: "#d98a4e",
     });
 
@@ -138,13 +170,16 @@ function buildNarrativeStructure(
       id: String(sectionIndex).padStart(2, "0"),
       chapter: chapterNum,
       kind: "section",
-      chapterLabel: `${num} · ${card.title.toUpperCase()}`,
+      accentKey,
+      kickerNum: num,
+      kickerLabel: edSlide.kickerLabel,
+      chapterLabel: EDITORIAL_TYPE_ENABLED ? `${num} ${edSlide.kickerLabel}` : `${num} · ${card.title.toUpperCase()}`,
       subtitle: card.teaser,
-      headline: meta.headlineFallback,
+      headline: EDITORIAL_TYPE_ENABLED ? edSlide.subhead : meta.headlineFallback,
       body: card.body,
       ...(idx === 3 && extraCards.length > 0 ? { extraCards } : {}),
       title: card.title,
-      category: `${num} · ${card.title.toUpperCase()}`,
+      category: EDITORIAL_TYPE_ENABLED ? `${num} ${edSlide.kickerLabel}` : `${num} · ${card.title.toUpperCase()}`,
       venue: meta.venue,
       year: meta.year,
       dotColor: "#d98a4e",
@@ -160,9 +195,14 @@ function buildNarrativeStructure(
     chapter: 5,
     heroIndex: voicesHeroIndex,
     activeUntil: lastMsgIndex,
-    kicker: "05 · LEADERSHIP & FACULTY",
-    heading: "PANEL VOICES",
-    subtitle: "Messages from the panel, one by one",
+    accentKey: "amber",
+    kickerNum: "05",
+    kickerLabel: editorialCopy.leadership.kickerLabel,
+    kicker: EDITORIAL_TYPE_ENABLED ? `05 ${editorialCopy.leadership.kickerLabel}` : "05 · LEADERSHIP & FACULTY",
+    heading: EDITORIAL_TYPE_ENABLED ? editorialCopy.leadership.heading : "PANEL VOICES",
+    subtitle: EDITORIAL_TYPE_ENABLED
+      ? editorialCopy.leadership.subtitle
+      : "Messages from the panel, one by one",
     showScrollCue: false,
   });
 
@@ -170,28 +210,33 @@ function buildNarrativeStructure(
     id: String(voicesHeroIndex).padStart(2, "0"),
     chapter: 5,
     kind: "heading",
-    title: "Panel Voices",
-    category: "05 · PANEL MESSAGES",
+    accentKey: "amber",
+    title: EDITORIAL_TYPE_ENABLED ? editorialCopy.leadership.heading : "Panel Voices",
+    category: EDITORIAL_TYPE_ENABLED ? `05 ${editorialCopy.leadership.kickerLabel}` : "05 · PANEL MESSAGES",
     venue: "HEADING",
-    year: "FACULTY & LEADERSHIP",
+    year: EDITORIAL_TYPE_ENABLED ? editorialCopy.leadership.subtitle : "FACULTY & LEADERSHIP",
     dotColor: "#c99466",
   });
 
   const totalMsgs = activeMsgs.length;
   activeMsgs.forEach((msg, mIdx) => {
     const idx = beats.length;
-    const countLabel = `${String(mIdx + 1).padStart(2, "0")} / ${String(totalMsgs).padStart(2, "0")}`;
+    const countLabel = EDITORIAL_TYPE_ENABLED
+      ? editorialCopy.leadership.formatCounter(mIdx, totalMsgs, msg.heading)
+      : `${String(mIdx + 1).padStart(2, "0")} / ${String(totalMsgs).padStart(2, "0")}`;
     beats.push({
       id: String(idx).padStart(2, "0"),
       chapter: 5,
       kind: "leader",
-      chapterLabel: `PANEL MESSAGE · ${countLabel}`,
-      roleBadge: msg.heading.toUpperCase(),
+      accentKey: "amber",
+      chapterLabel: EDITORIAL_TYPE_ENABLED ? countLabel : `PANEL MESSAGE · ${countLabel}`,
+      roleBadge: EDITORIAL_TYPE_ENABLED ? msg.heading : msg.heading.toUpperCase(),
+      counterLabel: countLabel,
       quote: msg.message,
       attributionName: msg.person_name,
       attributionRole: msg.person_role || "GenZone Leadership",
       title: msg.heading,
-      category: `PANEL MESSAGE ${countLabel}`,
+      category: EDITORIAL_TYPE_ENABLED ? `${msg.heading} · ${countLabel}` : `PANEL MESSAGE ${countLabel}`,
       venue: msg.person_name.toUpperCase(),
       year: msg.person_role ? msg.person_role.toUpperCase() : "LEADERSHIP",
       dotColor: "#c99466",
@@ -203,6 +248,7 @@ function buildNarrativeStructure(
     id: String(portalBeatIndex).padStart(2, "0"),
     chapter: 5,
     kind: "portal",
+    accentKey: "cyan",
     title: "Broadcast Portal",
     category: "PORTAL EXIT",
     venue: "WHITE FLASH",
@@ -220,6 +266,7 @@ function FloatingTunnelFallback({
   cards: readonly Scene2InfoCard[];
   messages: readonly AboutVoiceMessage[];
 }) {
+  const ed = getEditorialCopy();
   return (
     <section
       id="about"
@@ -232,26 +279,80 @@ function FloatingTunnelFallback({
     >
       <div className="mx-auto max-w-4xl px-5 py-24 space-y-12">
         <div className="space-y-8">
-          {cards.map((c, idx) => (
-            <article key={c.id} className="border-b border-white/10 pb-8">
-              <div className="font-mono text-xs uppercase tracking-[0.2em] text-[#98aec4]">
-                {(c.number || String(idx + 1).padStart(2, "0"))} // {c.title}
-              </div>
-              <h2 className="mt-2 font-display text-2xl font-bold sm:text-3xl">{c.title}</h2>
-              {c.teaser && <p className="mt-1 text-sm text-[#d98a4e]">{c.teaser}</p>}
-              <p className="mt-3 text-base leading-relaxed text-[#cfdbe8]">{c.body}</p>
-            </article>
-          ))}
+          {cards.map((c, idx) => {
+            const num = (c.number || String(idx + 1).padStart(2, "0")).trim();
+            const edSlide = ed.slides[idx] ?? ed.slides[0]!;
+            const accentKey = CHAPTER_ACCENTS[idx] ?? "cyan";
+            return (
+              <article key={c.id} className="border-b border-white/10 pb-8" data-chapter-accent={accentKey}>
+                {EDITORIAL_TYPE_ENABLED ? (
+                  <div className="ft-chapter-kicker">
+                    <span className="ft-kicker-num" data-chapter-accent={accentKey}>
+                      {num}
+                    </span>{" "}
+                    <span>{edSlide.kickerLabel}</span>
+                  </div>
+                ) : (
+                  <div className="font-mono text-xs uppercase tracking-[0.2em] text-[#98aec4]">
+                    {num} // {c.title}
+                  </div>
+                )}
+                <h2
+                  className={
+                    EDITORIAL_TYPE_ENABLED
+                      ? "ft-fallback-heading mt-2 text-3xl sm:text-4xl"
+                      : "mt-2 font-display text-2xl font-bold sm:text-3xl"
+                  }
+                >
+                  {c.title}
+                </h2>
+                {c.teaser && (
+                  <p className={EDITORIAL_TYPE_ENABLED ? "ft-fallback-subhead mt-1.5" : "mt-1 text-sm text-[#d98a4e]"}>
+                    {c.teaser}
+                  </p>
+                )}
+                <p className={EDITORIAL_TYPE_ENABLED ? "ft-fallback-body mt-3" : "mt-3 text-base leading-relaxed text-[#cfdbe8]"}>
+                  {c.body}
+                </p>
+              </article>
+            );
+          })}
         </div>
         <div className="space-y-6">
-          <div className="font-mono text-xs uppercase tracking-[0.22em] text-[#c99466]">
-            05 · PANEL VOICES
-          </div>
-          {messages.map((m) => (
-            <blockquote key={m.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-              <div className="font-mono text-xs uppercase tracking-[0.18em] text-[#c99466]">{m.heading}</div>
-              <p className="mt-3 text-lg leading-relaxed">“{m.message}”</p>
-              <footer className="mt-3 font-mono text-xs uppercase tracking-wider text-[#98aec4]">
+          {EDITORIAL_TYPE_ENABLED ? (
+            <div className="ft-chapter-kicker">
+              <span className="ft-kicker-num" data-chapter-accent="amber">
+                05
+              </span>{" "}
+              <span>{ed.leadership.heading}</span>
+            </div>
+          ) : (
+            <div className="font-mono text-xs uppercase tracking-[0.22em] text-[#c99466]">
+              05 · PANEL VOICES
+            </div>
+          )}
+          {messages.map((m, mIdx) => (
+            <blockquote key={m.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-6">
+              <div
+                className={
+                  EDITORIAL_TYPE_ENABLED
+                    ? "ft-leader-role"
+                    : "font-mono text-xs uppercase tracking-[0.18em] text-[#c99466]"
+                }
+                data-chapter-accent="amber"
+              >
+                {m.heading} · {ed.leadership.formatCounter(mIdx, messages.length, m.heading)}
+              </div>
+              <p className={EDITORIAL_TYPE_ENABLED ? "ft-fallback-quote mt-3" : "mt-3 text-lg leading-relaxed"}>
+                “{m.message}”
+              </p>
+              <footer
+                className={
+                  EDITORIAL_TYPE_ENABLED
+                    ? "ft-fallback-attrib mt-3"
+                    : "mt-3 font-mono text-xs uppercase tracking-wider text-[#98aec4]"
+                }
+              >
                 — {m.person_name}
                 {m.person_role ? ` · ${m.person_role}` : ""}
               </footer>
@@ -289,13 +390,9 @@ export function FloatingTunnelStage() {
   galleryUrlsRef.current = galleryUrls;
 
   // Interactive TV states for post-flash Retro TV
-  const rawHeading = siteConfig["scene2_tv_heading"];
-  const tvHeading =
-    typeof rawHeading === "string" && rawHeading.trim().length > 0
-      ? rawHeading.trim()
-      : DEFAULT_TV_HEADING;
-  const rawAutoplay = siteConfig["scene2_tv_autoplay"];
-  const autoplayDefaultOn = rawAutoplay !== "false" && rawAutoplay !== false;
+  const tvConfig = resolveScene2TvConfig(siteConfig);
+  const tvHeading = tvConfig.heading || DEFAULT_TV_HEADING;
+  const autoplayDefaultOn = tvConfig.autoplay;
 
   const [isOff, setIsOff] = useState(false);
   const [isTvPaused, setIsTvPaused] = useState(() => !autoplayDefaultOn);
@@ -379,7 +476,8 @@ export function FloatingTunnelStage() {
     };
   }, []);
 
-  const narrative = useMemo(() => buildNarrativeStructure(cards, messages), [cards, messages]);
+  const editorialCopy = useEditorialCopy();
+  const narrative = useMemo(() => buildNarrativeStructure(cards, messages, editorialCopy), [cards, messages, editorialCopy]);
   const maxBeatIndex = narrative.portalBeatIndex;
   const portalBeatStart = Math.max(0, maxBeatIndex - 1);
 
@@ -798,7 +896,10 @@ export function FloatingTunnelStage() {
             curScale = 1 + (dockScale - 1) * dockT;
             curX = centerStartX + (dockX - centerStartX) * dockT;
             curY = isDesktop ? centerStartY : centerStartY + (endY - centerStartY) * dockT;
-            opacity = 1 - dockT * 0.12;
+            opacity =
+              EDITORIAL_TYPE_ENABLED && !isDesktop
+                ? 1 - smoothstep(0.08, 0.62, dockT)
+                : 1 - dockT * 0.12;
             burn = Math.sin(dockT * Math.PI) * 0.85;
             metaAlpha = 1 - smoothstep(cfg.heroIndex, cfg.heroIndex + 0.36, scrollVal);
 
@@ -838,7 +939,10 @@ export function FloatingTunnelStage() {
             curScale = 1 + (dockScale - 1) * dockT;
             curX = centerStartX + (dockX - centerStartX) * dockT + floatX;
             curY = centerStartY + (endY - centerStartY) * dockT + floatY;
-            opacity = 1 - dockT * 0.12;
+            opacity =
+              EDITORIAL_TYPE_ENABLED && !isDesktop
+                ? 1 - smoothstep(0.08, 0.62, dockT)
+                : 1 - dockT * 0.12;
             burn = Math.sin(dockT * Math.PI) * 0.85;
             metaAlpha = 1 - smoothstep(cfg.heroIndex, cfg.heroIndex + 0.36, scrollVal);
 
@@ -1189,7 +1293,11 @@ export function FloatingTunnelStage() {
       <div className="sr-only">
         {cards.map((c, idx) => (
           <div key={`sr-${c.id}`}>
-            <h2>{(c.number || String(idx + 1).padStart(2, "0"))} // {c.title}</h2>
+            <h2>
+              {EDITORIAL_TYPE_ENABLED
+                ? `${(c.number || String(idx + 1).padStart(2, "0"))} ${c.title}`
+                : `${(c.number || String(idx + 1).padStart(2, "0"))} // ${c.title}`}
+            </h2>
             <p>{c.teaser}</p>
             <p>{c.body}</p>
           </div>
@@ -1228,14 +1336,28 @@ export function FloatingTunnelStage() {
                   headingElRefs.current[idx] = el;
                 }}
                 className="ft-chapter-hero"
+                data-chapter-accent={cfg.accentKey}
               >
                 <div
                   ref={(el) => {
                     headingKickerRefs.current[idx] = el;
                   }}
-                  className="ft-chapter-kicker font-mono text-[11px] uppercase tracking-[0.26em] text-center sm:text-xs"
+                  className={
+                    EDITORIAL_TYPE_ENABLED
+                      ? "ft-chapter-kicker"
+                      : "ft-chapter-kicker font-mono text-[11px] uppercase tracking-[0.26em] text-center sm:text-xs"
+                  }
                 >
-                  {cfg.kicker}
+                  {EDITORIAL_TYPE_ENABLED ? (
+                    <>
+                      <span className="ft-kicker-num" data-chapter-accent={cfg.accentKey}>
+                        {cfg.kickerNum}
+                      </span>{" "}
+                      <span>{cfg.kickerLabel}</span>
+                    </>
+                  ) : (
+                    cfg.kicker
+                  )}
                 </div>
                 <h1
                   ref={(el) => {
@@ -1249,11 +1371,15 @@ export function FloatingTunnelStage() {
                   ref={(el) => {
                     headingSubRefs.current[idx] = el;
                   }}
-                  className="ft-chapter-subtitle font-mono text-[10px] uppercase tracking-[0.2em] text-center sm:text-[11px]"
+                  className={
+                    EDITORIAL_TYPE_ENABLED
+                      ? "ft-chapter-subtitle"
+                      : "ft-chapter-subtitle font-mono text-[10px] uppercase tracking-[0.2em] text-center sm:text-[11px]"
+                  }
                 >
                   {cfg.subtitle}
                 </div>
-                {cfg.showScrollCue && (
+                {!EDITORIAL_TYPE_ENABLED && cfg.showScrollCue && (
                   <div
                     ref={(el) => {
                       headingCueRefs.current[idx] = el;
@@ -1280,16 +1406,35 @@ export function FloatingTunnelStage() {
                   }}
                   className="ft-story-beat"
                   data-beat-index={idx}
+                  data-chapter-accent={beat.accentKey}
                 >
                   <div className="relative z-10">
                     {beat.kind === "section" ? (
                       <>
-                        <h2 className="ft-burn-line text-3xl font-semibold leading-[1.06] tracking-[-0.038em] sm:text-5xl">
+                        {EDITORIAL_TYPE_ENABLED && beat.kickerNum && beat.kickerLabel && (
+                          <div className="ft-burn-line ft-beat-kicker">
+                            <span className="ft-kicker-num" data-chapter-accent={beat.accentKey}>
+                              {beat.kickerNum}
+                            </span>{" "}
+                            <span>{beat.kickerLabel}</span>
+                          </div>
+                        )}
+                        <h2
+                          className={
+                            EDITORIAL_TYPE_ENABLED
+                              ? "ft-burn-line ft-beat-headline"
+                              : "ft-burn-line text-3xl font-semibold leading-[1.06] tracking-[-0.038em] sm:text-5xl"
+                          }
+                        >
                           {beat.headline}
                         </h2>
                         <p
-                          className="ft-burn-line mt-4 max-w-xl text-base leading-relaxed sm:mt-5 sm:text-lg"
-                          style={{ color: "var(--ft-text-secondary)" }}
+                          className={
+                            EDITORIAL_TYPE_ENABLED
+                              ? "ft-burn-line ft-beat-body mt-4 max-w-xl sm:mt-5"
+                              : "ft-burn-line mt-4 max-w-xl text-base leading-relaxed sm:mt-5 sm:text-lg"
+                          }
+                          style={EDITORIAL_TYPE_ENABLED ? undefined : { color: "var(--ft-text-secondary)" }}
                         >
                           {beat.body}
                         </p>
@@ -1297,10 +1442,20 @@ export function FloatingTunnelStage() {
                           <div className="ft-burn-line mt-4 space-y-2 border-t border-white/15 pt-3">
                             {beat.extraCards.map((ec, eIdx) => (
                               <div key={ec.id}>
-                                <div className="font-mono text-[11px] uppercase tracking-[0.14em] opacity-80">
-                                  {(ec.number || String(5 + eIdx).padStart(2, "0"))} · {ec.title}
+                                <div
+                                  className={
+                                    EDITORIAL_TYPE_ENABLED
+                                      ? "ft-extra-card-title"
+                                      : "font-mono text-[11px] uppercase tracking-[0.14em] opacity-80"
+                                  }
+                                >
+                                  {EDITORIAL_TYPE_ENABLED
+                                    ? `${(ec.number || String(5 + eIdx).padStart(2, "0")).trim()} ${ec.title}`
+                                    : `${(ec.number || String(5 + eIdx).padStart(2, "0"))} · ${ec.title}`}
                                 </div>
-                                <p className="mt-0.5 text-sm leading-relaxed opacity-85">{ec.body}</p>
+                                <p className={EDITORIAL_TYPE_ENABLED ? "ft-beat-body mt-0.5 text-sm" : "mt-0.5 text-sm leading-relaxed opacity-85"}>
+                                  {ec.body}
+                                </p>
                               </div>
                             ))}
                           </div>
@@ -1310,10 +1465,22 @@ export function FloatingTunnelStage() {
                       <>
                         {beat.roleBadge && (
                           <div
-                            className="ft-burn-line font-mono text-[10px] uppercase tracking-[0.18em] sm:text-[11px]"
-                            style={{ color: "var(--ft-text-secondary)" }}
+                            className={
+                              EDITORIAL_TYPE_ENABLED
+                                ? "ft-burn-line ft-leader-role"
+                                : "ft-burn-line font-mono text-[10px] uppercase tracking-[0.18em] sm:text-[11px]"
+                            }
+                            data-chapter-accent={EDITORIAL_TYPE_ENABLED ? beat.accentKey : undefined}
+                            style={EDITORIAL_TYPE_ENABLED ? undefined : { color: "var(--ft-text-secondary)" }}
                           >
-                            {beat.roleBadge}
+                            {EDITORIAL_TYPE_ENABLED && beat.counterLabel ? (
+                              <>
+                                <span>{beat.roleBadge}</span>
+                                <span className="ft-leader-counter">{beat.counterLabel}</span>
+                              </>
+                            ) : (
+                              beat.roleBadge
+                            )}
                           </div>
                         )}
                         <div className="ft-burn-line mt-4 flex items-start gap-3 sm:mt-5">
@@ -1323,17 +1490,33 @@ export function FloatingTunnelStage() {
                           >
                             “
                           </span>
-                          <blockquote className="text-xl font-medium leading-[1.3] tracking-[-0.025em] sm:text-3xl">
+                          <blockquote
+                            className={
+                              EDITORIAL_TYPE_ENABLED
+                                ? "ft-leader-quote"
+                                : "text-xl font-medium leading-[1.3] tracking-[-0.025em] sm:text-3xl"
+                            }
+                          >
                             {beat.quote}
                           </blockquote>
                         </div>
                         <div className="ft-burn-line mt-6 sm:mt-7">
-                          <div className="text-base font-semibold tracking-tight sm:text-lg">
+                          <div
+                            className={
+                              EDITORIAL_TYPE_ENABLED
+                                ? "ft-leader-name"
+                                : "text-base font-semibold tracking-tight sm:text-lg"
+                            }
+                          >
                             {beat.attributionName}
                           </div>
                           <div
-                            className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] sm:text-[11px]"
-                            style={{ color: "var(--ft-text-secondary)" }}
+                            className={
+                              EDITORIAL_TYPE_ENABLED
+                                ? "ft-leader-attrib mt-0.5"
+                                : "mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] sm:text-[11px]"
+                            }
+                            style={EDITORIAL_TYPE_ENABLED ? undefined : { color: "var(--ft-text-secondary)" }}
                           >
                             {beat.attributionRole}
                           </div>
@@ -1359,7 +1542,7 @@ export function FloatingTunnelStage() {
           {/* Studio background layer matching RetroTVStage mood */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
             <img
-              src="/scene2/tv-studio-bg.jpg"
+              src={tvConfig.studioBackdropUrl}
               alt=""
               draggable={false}
               loading="eager"
@@ -1403,17 +1586,21 @@ export function FloatingTunnelStage() {
             <div className="mt-2.5 flex flex-wrap items-center justify-center gap-3 text-center">
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/65 sm:text-[11px]">
                 {isOff
-                  ? "TV off · Press power dial to turn on"
+                  ? tvConfig.offHint
                   : isTvPaused
-                    ? "Paused · Press dial to resume or switch channel"
-                    : "Power dial · Pause visual · Switch channel"}
+                    ? tvConfig.pausedHint
+                    : tvConfig.activeHint}
               </p>
               <button
                 type="button"
                 onClick={() => scrollToBeat(0)}
-                className="rounded-full border border-white/20 bg-black/45 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/85 backdrop-blur-sm transition hover:bg-white/15"
+                className={
+                  EDITORIAL_TYPE_ENABLED
+                    ? "ft-reenter-btn"
+                    : "rounded-full border border-white/20 bg-black/45 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/85 backdrop-blur-sm transition hover:bg-white/15"
+                }
               >
-                Re-enter Tunnel
+                {tvConfig.reenterButtonLabel}
               </button>
             </div>
           </div>

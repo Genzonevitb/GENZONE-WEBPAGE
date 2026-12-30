@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installMobileScrollStability } from "../lib/mobileScrollStability";
+import { EDITORIAL_TYPE_ENABLED } from "@/components/genzone/scene1/config";
 
 function NotFoundComponent() {
   return (
@@ -98,6 +99,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "preload", as: "image", href: "/scene1/corridor-poster.webp", fetchPriority: "high" },
+      ...(EDITORIAL_TYPE_ENABLED
+        ? [
+            {
+              rel: "preload",
+              as: "font",
+              type: "font/woff2",
+              href: "/fonts/barlow-condensed-700-latin.woff2",
+              crossOrigin: "anonymous" as const,
+            },
+          ]
+        : []),
     ],
     scripts: [
       {
@@ -121,7 +133,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-editorial-type={EDITORIAL_TYPE_ENABLED ? "true" : "false"} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

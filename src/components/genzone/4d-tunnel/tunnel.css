@@ -627,3 +627,37 @@ html[data-tunnel-fix="false"] .gz-hero-track {
     text-shadow: none;
   }
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════════════
+ * PHASE 2 · EDITORIAL TYPOGRAPHY OVERRIDES FOR TUNNEL WALLS & MOBILE FLAT
+ * ══════════════════════════════════════════════════════════════════════════════ */
+html[data-editorial-type="true"] .s2-graffiti-wall-heading,
+html[data-editorial-type="true"] .s2-msg-graffiti-heading,
+html[data-editorial-type="true"] .s2-mobile-headline,
+html[data-editorial-type="true"] .s2-mobile-bay-heading,
+html[data-editorial-type="true"] .s2-mobile-msg-heading {
+  font-family: var(--font-editorial-display);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  line-height: 0.98;
+}
+
+html[data-editorial-type="true"] .s2-graffiti-eyebrow,
+html[data-editorial-type="true"] .s2-mobile-eyebrow,
+html[data-editorial-type="true"] .s2-msg-graffiti-author {
+  font-family: var(--font-editorial-sans);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: -0.005em;
+}
+
+html[data-editorial-type="true"] .s2-graffiti-teaser,
+html[data-editorial-type="true"] .s2-mobile-teaser,
+html[data-editorial-type="true"] .s2-graffiti-body,
+html[data-editorial-type="true"] .s2-msg-graffiti-quote,
+html[data-editorial-type="true"] .s2-mobile-body {
+  font-family: var(--font-editorial-sans);
+  letter-spacing: 0;
+}

@@ -18,6 +18,8 @@ import {
   useTransform,
 } from "motion/react";
 import { ChevronLeft, ChevronRight, ImageOff, X } from "lucide-react";
+import { useSiteConfig } from "@/lib/config-context";
+import { resolveGalleryEditorialConfig } from "@/lib/siteConfigResolvers";
 import type { GalleryAlbum, GalleryPhoto } from "./GalleryShowcase";
 
 export interface AlbumParallaxViewerProps {
@@ -148,6 +150,8 @@ export default function AlbumParallaxViewer({
   originRect,
   onClose,
 }: AlbumParallaxViewerProps) {
+  const siteConfig = useSiteConfig();
+  const galleryCfg = resolveGalleryEditorialConfig(siteConfig);
   const reduceMotion = Boolean(useReducedMotion());
   const scrollWrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -546,7 +550,7 @@ export default function AlbumParallaxViewer({
       {photos.length === 0 ? (
         <div className="flex h-[100dvh] w-full flex-col items-center justify-center px-6 text-center">
           <p className="font-display text-xl font-bold uppercase tracking-wide text-white/90 sm:text-2xl">
-            No photos in this album yet
+            {galleryCfg.emptyAlbumText}
           </p>
           <p className="mt-2 font-mono text-xs uppercase tracking-[0.2em] text-white/50">
             Check back soon for new memories

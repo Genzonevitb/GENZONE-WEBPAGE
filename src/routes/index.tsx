@@ -11,6 +11,7 @@ import { normalizeEventRow, type NewspaperEvent } from "@/components/newspaper/t
 import { supabase } from "@/lib/supabase";
 import { Feedback, Footer } from "@/components/genzone/Feedback";
 import { SiteConfigProvider, useSiteConfig } from "@/lib/config-context";
+import { resolveSiteFlags } from "@/lib/siteConfigResolvers";
 
 export const SCENE2_ENABLED = true;
 export const EVENTS_NEWSPAPER_ENABLED = true;
@@ -55,11 +56,13 @@ export const Route = createFileRoute("/")({
 function HomeHeroWithAbout({ ready, overlayOpen }: { ready: boolean; overlayOpen: boolean }) {
   const siteConfig = useSiteConfig();
   const scroll3dConfig = mergeHeroScroll3DConfig(siteConfig["hero.scroll3d"]);
+  const flags = resolveSiteFlags(siteConfig);
+  const scene2Enabled = SCENE2_ENABLED && flags.scene2Enabled;
 
   return (
     <Scroll3D config={scroll3dConfig} ready={ready}>
       <Hero ready={ready} overlayOpen={overlayOpen} />
-      {SCENE2_ENABLED ? (
+      {scene2Enabled ? (
         <Scene2Section />
       ) : (
         <Scroll3DEmerge>
@@ -70,32 +73,42 @@ function HomeHeroWithAbout({ ready, overlayOpen }: { ready: boolean; overlayOpen
   );
 }
 
-function Index() {
-  const { initialEvents } = Route.useLoaderData();
+function HomeContent({ initialEvents }: { initialEvents: NewspaperEvent[] }) {
+  const siteConfig = useSiteConfig();
+  const flags = resolveSiteFlags(siteConfig);
   const [ready, setReady] = useState(false);
   const [cardOverlayOpen, setCardOverlayOpen] = useState(false);
+  const newspaperEnabled = EVENTS_NEWSPAPER_ENABLED && flags.eventsNewspaperEnabled;
+
+  return (
+    <div className="grain">
+      <Intro onDone={() => setReady(true)} />
+      <Nav />
+      <main>
+        <HomeHeroWithAbout ready={ready} overlayOpen={cardOverlayOpen} />
+        <div className="relative z-30 bg-background">
+          {newspaperEnabled ? (
+            <NewspaperSection initialEvents={initialEvents} />
+          ) : (
+            <Events />
+          )}
+          <Gallery />
+          <Panel onOverlayOpenChange={setCardOverlayOpen} />
+          <Feedback />
+        </div>
+      </main>
+      <div className="relative z-30 bg-background">
+        <Footer />
+      </div>
+    </div>
+  );
+}
+
+function Index() {
+  const { initialEvents } = Route.useLoaderData();
   return (
     <SiteConfigProvider>
-      <div className="grain">
-        <Intro onDone={() => setReady(true)} />
-        <Nav />
-        <main>
-          <HomeHeroWithAbout ready={ready} overlayOpen={cardOverlayOpen} />
-          <div className="relative z-30 bg-background">
-            {EVENTS_NEWSPAPER_ENABLED ? (
-              <NewspaperSection initialEvents={initialEvents} />
-            ) : (
-              <Events />
-            )}
-            <Gallery />
-            <Panel onOverlayOpenChange={setCardOverlayOpen} />
-            <Feedback />
-          </div>
-        </main>
-        <div className="relative z-30 bg-background">
-          <Footer />
-        </div>
-      </div>
+      <HomeContent initialEvents={initialEvents} />
     </SiteConfigProvider>
   );
 }

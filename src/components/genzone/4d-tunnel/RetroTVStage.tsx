@@ -1,6 +1,7 @@
 import { useInView, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSiteConfig } from "@/lib/config-context";
+import { resolveScene2TvConfig } from "@/lib/siteConfigResolvers";
 import { RetroTVFrame } from "./RetroTVFrame";
 import { TVBroadcastScreen, type TVStepSignal } from "./TVBroadcastScreen";
 import "./scene2.css";
@@ -18,14 +19,9 @@ export function RetroTVStage() {
   const rootRef = useRef<HTMLDivElement>(null);
   const inView = useInView(rootRef, { once: false, amount: 0.25 });
 
-  const rawHeading = siteConfig["scene2_tv_heading"];
-  const heading =
-    typeof rawHeading === "string" && rawHeading.trim().length > 0
-      ? rawHeading.trim()
-      : DEFAULT_TV_HEADING;
-
-  const rawAutoplay = siteConfig["scene2_tv_autoplay"];
-  const autoplayDefaultOn = rawAutoplay !== "false" && rawAutoplay !== false;
+  const tvConfig = resolveScene2TvConfig(siteConfig);
+  const heading = tvConfig.heading || DEFAULT_TV_HEADING;
+  const autoplayDefaultOn = tvConfig.autoplay;
 
   const [isOff, setIsOff] = useState(false);
   const [isPaused, setIsPaused] = useState(() => !autoplayDefaultOn);
@@ -56,7 +52,7 @@ export function RetroTVStage() {
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
         <img
-          src="/scene2/tv-studio-bg.jpg"
+          src={tvConfig.studioBackdropUrl}
           alt=""
           draggable={false}
           loading="lazy"
@@ -95,10 +91,10 @@ export function RetroTVStage() {
 
         <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-white/60 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
           {isOff
-            ? "TV off · Press power dial to turn on"
+            ? tvConfig.offHint
             : isPaused
-              ? "Paused · Press dial to resume or switch channel"
-              : "Power dial · Pause visual · Switch channel"}
+              ? tvConfig.pausedHint
+              : tvConfig.activeHint}
         </p>
       </div>
     </div>

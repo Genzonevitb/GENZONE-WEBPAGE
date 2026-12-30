@@ -13,11 +13,11 @@ import { contact as fallbackContact } from "@/content/genzone";
 import { supabase } from "@/lib/supabase";
 import { SectionTag, SplitHeading } from "./shared";
 import { useSiteConfig } from "@/lib/config-context";
+import { resolveFeedbackFormConfig, resolveFooterMapConfig } from "@/lib/siteConfigResolvers";
 import { Map, MapMarker, MarkerContent, MarkerTooltip } from "@/components/ui/mapcn-marker-tooltip";
 
 const DEFAULT_INSTAGRAM_URL = "https://www.instagram.com/genzone_vitb";
 
-const kinds = ["Idea", "Feedback", "Collab", "Other"];
 const field = "w-full min-w-0 border-0 border-b-2 bg-transparent py-3.5 text-base outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-cyan md:py-4 md:text-lg";
 
 function detectSocialKind(label: string, url?: string | null): "instagram" | "linkedin" | "youtube" | "x" | "other" {
@@ -197,11 +197,13 @@ function normalizeFooterSocialUrl(label: string, raw?: string | null): string | 
 }
 
 export function Feedback() {
-  const [kind, setKind] = useState("Idea");
+  const config = useSiteConfig();
+  const fbForm = resolveFeedbackFormConfig(config);
+  const [kind, setKind] = useState(fbForm.kinds[0] ?? "Idea");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const config = useSiteConfig();
+  const activeKind = fbForm.kinds.includes(kind) ? kind : (fbForm.kinds[0] ?? "Idea");
   const sh = (config["section_headings"] as any) ?? {};
   const fbLabel = sh.feedback_label || (config["feedback_label"] as string) || "Suggestions & Feedback";
   const fbHeading = sh.feedback_heading || (config["feedback_heading"] as string) || "Got something loud to say?";
@@ -223,9 +225,13 @@ export function Feedback() {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase.from("feedback").insert([{ kind, name, email: email || null, message }]);
+      const { error } = await supabase.from("feedback").insert([{ kind: activeKind, name, email: email || null, message }]);
       if (error) throw error;
-      toast.success(`Thanks ${name}! Your ${kind.toLowerCase()} landed in the zone.`);
+      toast.success(
+        fbForm.successTemplate
+          .replace(/\{name\}/g, name)
+          .replace(/\{kind\}/g, activeKind.toLowerCase()),
+      );
       e.currentTarget.reset();
     } catch (err: any) {
       toast.error(err?.message ?? "Failed to send. Please try again.");
@@ -245,15 +251,15 @@ export function Feedback() {
         </div>
         <form onSubmit={submit} noValidate className="min-w-0 space-y-5 sm:space-y-6">
           <div className="flex flex-wrap gap-2">
-            {kinds.map((k) => (
-              <button type="button" key={k} onClick={() => setKind(k)} className={`rounded-full border px-3.5 py-1.5 font-mono text-xs uppercase tracking-widest transition-colors sm:px-4 sm:py-2 ${kind === k ? "border-yellow bg-yellow text-background" : "hover:border-yellow"}`}>
+            {fbForm.kinds.map((k) => (
+              <button type="button" key={k} onClick={() => setKind(k)} className={`rounded-full border px-3.5 py-1.5 font-mono text-xs uppercase tracking-widest transition-colors sm:px-4 sm:py-2 ${activeKind === k ? "border-yellow bg-yellow text-background" : "hover:border-yellow"}`}>
                 {k}
               </button>
             ))}
           </div>
           {[
-            { n: "name", p: "Your name *", t: "text" },
-            { n: "email", p: "Email (optional)", t: "email" },
+            { n: "name", p: fbForm.namePlaceholder, t: "text" },
+            { n: "email", p: fbForm.emailPlaceholder, t: "email" },
           ].map((f) => (
             <div key={f.n}>
               <input name={f.n} type={f.t} placeholder={f.p} aria-label={f.p} maxLength={255} className={field} />
@@ -261,12 +267,12 @@ export function Feedback() {
             </div>
           ))}
           <div>
-            <textarea name="message" rows={4} placeholder="Your message *" aria-label="Your message" maxLength={1000} className={`${field} resize-none`} />
+            <textarea name="message" rows={4} placeholder={fbForm.messagePlaceholder} aria-label={fbForm.messagePlaceholder} maxLength={1000} className={`${field} resize-none`} />
             {errors["message"] && <p className="mt-1 text-sm text-pink">{errors["message"]}</p>}
           </div>
           <button type="submit" disabled={submitting} className="group relative inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-foreground px-8 py-4 font-display text-sm font-black uppercase text-background transition-transform hover:scale-105 disabled:opacity-60 sm:w-auto">
             <span className="absolute inset-0 -translate-x-full bg-neon transition-transform duration-500 group-hover:translate-x-0" />
-            <span className="relative">{submitting ? "Sending…" : "Send it"}</span>
+            <span className="relative">{submitting ? fbForm.sendingLabel : fbForm.submitLabel}</span>
             <span className="relative transition-transform group-hover:translate-x-1">→</span>
           </button>
         </form>
@@ -449,19 +455,19 @@ export function Footer() {
         </div>
         <div className="min-w-0">
           <p className="mb-3 font-mono text-xs uppercase tracking-widest md:mb-4" style={{ color: contactColor }}>
-            Location Map
+            {resolveFooterMapConfig(config).mapHeading}
           </p>
           <div className="h-[220px] w-full overflow-hidden rounded-xl border border-border/80 shadow-lg relative group">
             <a
-              href="https://www.google.com/maps/search/?api=1&query=VIT+Bhopal+University+Kothri+Kalan+Sehore+Madhya+Pradesh"
+              href={resolveFooterMapConfig(config).mapSearchUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="View VIT Bhopal University on Google Maps"
+              aria-label={`View ${location} on Google Maps`}
               className="block h-full w-full relative"
             >
               <iframe
-                title="VIT Bhopal Location Map"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3665.347!2d76.8519!3d23.0757!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x397ce93d0a8b9f7f%3A0x0!2sVIT%20Bhopal%20University!5e0!3m2!1sen!2sin!4v1600000000000!5m2!1sen!2sin"
+                title={`${clubName} ${resolveFooterMapConfig(config).mapHeading}`}
+                src={resolveFooterMapConfig(config).mapEmbedUrl}
                 width="100%"
                 height="100%"
                 style={{ border: 0, pointerEvents: 'none' }}

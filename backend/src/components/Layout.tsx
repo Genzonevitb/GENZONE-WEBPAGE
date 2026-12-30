@@ -13,6 +13,7 @@ import {
   LogOut,
   Zap,
   Layers,
+  ClipboardList,
   Sparkles,
   Type,
   PanelBottom,
@@ -47,6 +48,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/events', label: 'Events', icon: Calendar, end: true },
       { to: '/events/newspaper', label: 'GenZone Times', icon: Newspaper, end: false },
+      { to: '/events/registrations', label: 'Registrations', icon: ClipboardList, end: false },
       { to: '/gallery', label: 'Gallery', icon: Images, end: false },
       { to: '/gallery/albums', label: 'Albums', icon: FolderOpen, end: false },
       { to: '/panel', label: 'Panel', icon: Users, end: true },
@@ -62,6 +64,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/scene2/chat', label: 'About Chat & Cards', icon: Smartphone, end: false },
       { to: '/scene2/tv', label: 'Testimonials TV', icon: Tv, end: false },
       { to: '/panel/3d-cards', label: '3D ID Cards', icon: CreditCard, end: false },
+      { to: '/settings/editorial', label: 'Editorial & Flags', icon: Sparkles, end: false },
       { to: '/settings/sections', label: 'Section Headings', icon: Layers, end: false },
       { to: '/footer', label: 'Footer', icon: PanelBottom, end: false },
     ],

@@ -10,7 +10,10 @@ import {
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "motion/react";
 import type { GalleryAlbum, GalleryPhoto } from "./GalleryShowcase";
-import { TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
+import { EDITORIAL_TYPE_ENABLED, TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
+import { useEditorialCopy } from "@/components/genzone/4d-tunnel/editorialCopy";
+import { useSiteConfig } from "@/lib/config-context";
+import { resolveGalleryEditorialConfig } from "@/lib/siteConfigResolvers";
 import {
   NATIVE_TOUCH_SCROLL,
   getHeroStableViewportHeight,
@@ -187,6 +190,11 @@ export function EditorialGallery({
   heading,
 }: EditorialGalleryProps) {
   const reduceMotion = Boolean(useReducedMotion());
+  const editorialCopy = useEditorialCopy();
+  const siteConfig = useSiteConfig();
+  const galleryCfg = resolveGalleryEditorialConfig(siteConfig);
+  const tunnelDurationMsRef = useRef(galleryCfg.tunnelDurationMs);
+  tunnelDurationMsRef.current = galleryCfg.tunnelDurationMs;
   const [mounted, setMounted] = useState(false);
   const [isMobileView, setIsMobileView] = useState(false);
   const [isFinePointer, setIsFinePointer] = useState(true);
@@ -776,9 +784,31 @@ export function EditorialGallery({
       bounds.lastH = NATIVE_TOUCH_SCROLL ? rawH : stableH;
       bounds.maxScroll = Math.max(1, track.offsetHeight - stableH);
 
+      if (EDITORIAL_TYPE_ENABLED && stickyStageRef.current) {
+        const navEl = document.querySelector<HTMLElement>('nav[aria-label="Primary navigation"]');
+        const logoEl = document.querySelector<HTMLElement>('button[aria-label$=" home"], header a[href="#hero"]');
+        const navBottom = navEl ? navEl.getBoundingClientRect().bottom : 0;
+        const logoBottom = logoEl ? logoEl.getBoundingClientRect().bottom : 0;
+        const fallbackBottom = nextW >= 768 ? 74 : 56;
+        const navClearPx = Math.ceil(Math.max(navBottom, logoBottom, fallbackBottom) + 20);
+        stickyStageRef.current.style.setProperty("--eg-nav-clear", `${navClearPx}px`);
+        if (heroAnchorRef.current) {
+          const headerH = stage2HeaderRef.current?.offsetHeight || 22;
+          const anchorHMeasured = heroAnchorRef.current.offsetHeight || 380;
+          const minHeroCenter = navClearPx + headerH + 14 + Math.ceil(anchorHMeasured * 0.5);
+          const heroCenter = Math.max(Math.round(stableH * 0.53), minHeroCenter);
+          heroAnchorRef.current.style.top = `${heroCenter}px`;
+        }
+      } else if (heroAnchorRef.current?.style.top) {
+        heroAnchorRef.current.style.top = "";
+      }
+
       if (TUNNEL_FIX_ENABLED && heroAnchorRef.current) {
         const anchorH = heroAnchorRef.current.offsetHeight || 380;
-        const anchorBottomInStage = stableH * 0.53 + anchorH * 0.5;
+        const heroTopPx = EDITORIAL_TYPE_ENABLED
+          ? parseFloat(heroAnchorRef.current.style.top) || stableH * 0.53
+          : stableH * 0.53;
+        const anchorBottomInStage = heroTopPx + anchorH * 0.5;
         const trailingApron = Math.max(0, stableH - anchorBottomInStage);
         const pullPx = clamp(Math.round(trailingApron - 24), 0, Math.round(stableH * 0.48));
         track.style.marginBottom = `-${pullPx}px`;
@@ -891,7 +921,6 @@ export function EditorialGallery({
 
     let rafId = 0;
     let lastTs = performance.now();
-    const DURATION_MS = 3500;
 
     const frame = (now: number, fromRaf = true) => {
       const rtCheck = runtimeRef.current;
@@ -909,7 +938,8 @@ export function EditorialGallery({
 
       const rt = runtimeRef.current;
       if (rt.autoSeqActive) {
-        rt.seqProgress = Math.min(1, rt.seqProgress + dt / DURATION_MS);
+        const durMs = Math.max(1000, tunnelDurationMsRef.current || 3500);
+        rt.seqProgress = Math.min(1, rt.seqProgress + dt / durMs);
         if (rt.seqProgress >= 1) {
           rt.autoSeqActive = false;
         }
@@ -1241,11 +1271,13 @@ export function EditorialGallery({
       <div ref={stickyStageRef} className="eg-sticky-stage">
         {/* STAGE 2: Fast 3D Editorial Photo Tunnel (sits behind Stage 0 for zero-cut plunge) */}
         <div ref={stage2Ref} className="eg-stage2" aria-label="3D Editorial Photo Tunnel">
-          <div ref={stage2HeaderRef} className="eg-stage2-header">
-            <span className="eg-wordmark">
-              GENZONE // {activeAlbum ? activeAlbum.title.toUpperCase() : "WALL OF MEMORIES"}
-            </span>
-          </div>
+          {!EDITORIAL_TYPE_ENABLED && (
+            <div ref={stage2HeaderRef} className="eg-stage2-header">
+              <span className="eg-wordmark">
+                GENZONE // {activeAlbum ? activeAlbum.title.toUpperCase() : "WALL OF MEMORIES"}
+              </span>
+            </div>
+          )}
 
           <div className="eg-tunnel-viewport">
             <div className="eg-tunnel-cards-layer">
@@ -1264,17 +1296,17 @@ export function EditorialGallery({
             </div>
           </div>
 
-          {/* Centered Admin Album Front Cover + Handwritten Title + Album Selector */}
+          {/* Centered Admin Album Front Cover + Editorial Title + Album Selector */}
           <div ref={heroAnchorRef} className="eg-hero-anchor">
             <div ref={handwrittenRef} className="eg-handwritten-text" aria-hidden="true">
-              ready to stalk us
+              {EDITORIAL_TYPE_ENABLED ? editorialCopy.gallery.heading : "ready to stalk us"}
             </div>
 
             <div
               role="button"
               tabIndex={0}
               className="eg-hero-card"
-              aria-label={`Open ${activeAlbum?.title || "Gallery"} album`}
+              aria-label={`Open ${activeAlbum?.title || galleryCfg.defaultAlbumTitle} album`}
               onClick={openStage3}
               onKeyDown={(e: ReactKeyboardEvent<HTMLDivElement>) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -1290,10 +1322,24 @@ export function EditorialGallery({
               />
               {activeAlbum && (
                 <div className="eg-hero-album-meta">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-cyan">
-                    {activeAlbum.photos.length} {activeAlbum.photos.length === 1 ? "PHOTO" : "PHOTOS"}
+                  <div
+                    className={
+                      EDITORIAL_TYPE_ENABLED
+                        ? "eg-hero-meta-count"
+                        : "font-mono text-[10px] uppercase tracking-[0.16em] text-cyan"
+                    }
+                  >
+                    {EDITORIAL_TYPE_ENABLED
+                      ? `${activeAlbum.photos.length} ${activeAlbum.photos.length === 1 ? "photo" : "photos"}`
+                      : `${activeAlbum.photos.length} ${activeAlbum.photos.length === 1 ? "PHOTO" : "PHOTOS"}`}
                   </div>
-                  <div className="font-display text-lg font-bold uppercase tracking-tight text-white">
+                  <div
+                    className={
+                      EDITORIAL_TYPE_ENABLED
+                        ? "eg-hero-meta-title"
+                        : "font-display text-lg font-bold uppercase tracking-tight text-white"
+                    }
+                  >
                     {activeAlbum.title}
                   </div>
                 </div>
@@ -1301,7 +1347,14 @@ export function EditorialGallery({
             </div>
 
             <div ref={heroCueRef} className="eg-hero-cue">
-              {isFinePointer ? "click photo to open album" : "tap photo to open album"}
+              {EDITORIAL_TYPE_ENABLED
+                ? editorialCopy.gallery.formatOpenHint(
+                    activeAlbum?.title || galleryCfg.defaultAlbumTitle.toLowerCase(),
+                    activeAlbum?.photos.length ?? 0,
+                  )
+                : isFinePointer
+                  ? "click photo to open album"
+                  : "tap photo to open album"}
             </div>
 
             {mappedAlbums.length > 1 && (
@@ -1351,7 +1404,7 @@ export function EditorialGallery({
               </div>
             </div>
             <div ref={ctaBadgeRef} className="eg-np-cta-badge">
-              SCROLL OR CLICK TO ENTER ↗
+              {EDITORIAL_TYPE_ENABLED ? editorialCopy.gallery.ctaLabel : "SCROLL OR CLICK TO ENTER ↗"}
             </div>
           </div>
 
@@ -1401,6 +1454,18 @@ export function EditorialGallery({
             </div>
           ))}
         </div>
+
+        {EDITORIAL_TYPE_ENABLED && (
+          <div
+            ref={stage2HeaderRef}
+            className="eg-stage2-header"
+            style={{ opacity: 0, zIndex: 32 }}
+          >
+            <span className="eg-wordmark">
+              {editorialCopy.gallery.formatKicker(activeAlbum?.title, label)}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* STAGE 3: 3D Tilted Wall-to-Flat Admin Album & Swipeable Lightbox (Portal above Nav) */}
@@ -1417,7 +1482,7 @@ export function EditorialGallery({
               <header className="eg-stage3-header">
                 <div className="eg-stage3-header-left">
                   <button type="button" onClick={closeStage3} className="eg-header-btn">
-                    ← Tunnel
+                    {galleryCfg.backButtonLabel}
                   </button>
                   {mappedAlbums.map((alb, idx) => (
                     <button
@@ -1439,7 +1504,7 @@ export function EditorialGallery({
                     onClick={playWallOpeningAnimation}
                     className="eg-header-btn"
                   >
-                    Replay Wall
+                    {galleryCfg.replayButtonLabel}
                   </button>
                   <button
                     type="button"
@@ -1456,7 +1521,7 @@ export function EditorialGallery({
                     }}
                     className={`eg-header-btn ${isTilted3D ? "active" : ""}`}
                   >
-                    3D Angle
+                    {galleryCfg.tiltButtonLabel}
                   </button>
                   <button
                     type="button"
@@ -1464,7 +1529,7 @@ export function EditorialGallery({
                     aria-label="Close album viewer"
                     className="eg-header-btn"
                   >
-                    × Close
+                    {galleryCfg.closeButtonLabel}
                   </button>
                 </div>
               </header>
@@ -1555,11 +1620,15 @@ export function EditorialGallery({
             >
               <div className="eg-lightbox-top">
                 <span className="eg-lightbox-counter">
-                  {activeAlbum ? `${activeAlbum.title.toUpperCase()} · ` : ""}
+                  {activeAlbum
+                    ? `${EDITORIAL_TYPE_ENABLED ? activeAlbum.title : activeAlbum.title.toUpperCase()} · `
+                    : ""}
                   {lightboxIdx !== null
-                    ? `${String(lightboxIdx + 1).padStart(2, "0")} / ${String(
-                        activeWallPhotos.length,
-                      ).padStart(2, "0")}`
+                    ? EDITORIAL_TYPE_ENABLED
+                      ? `${lightboxIdx + 1} of ${activeWallPhotos.length}`
+                      : `${String(lightboxIdx + 1).padStart(2, "0")} / ${String(
+                          activeWallPhotos.length,
+                        ).padStart(2, "0")}`
                     : ""}
                 </span>
                 <button
@@ -1618,7 +1687,13 @@ export function EditorialGallery({
                       />
                     </div>
                     {activeLightboxPhoto.caption && (
-                      <p className="mt-3 max-w-xl px-4 text-center font-mono text-xs text-white/75">
+                      <p
+                        className={
+                          EDITORIAL_TYPE_ENABLED
+                            ? "eg-lightbox-caption mt-3 max-w-xl px-4 text-center"
+                            : "mt-3 max-w-xl px-4 text-center font-mono text-xs text-white/75"
+                        }
+                      >
                         {activeLightboxPhoto.caption}
                       </p>
                     )}

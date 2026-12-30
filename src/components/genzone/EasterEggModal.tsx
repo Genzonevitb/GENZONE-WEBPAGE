@@ -2,6 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSiteConfig } from "@/lib/config-context";
+import { resolveFeedbackFormConfig, resolveScene1RuntimeConfig } from "@/lib/siteConfigResolvers";
 
 export const DEFAULT_EASTER_EGG_MESSAGES = [
   "You found it. Welcome to the zone.",
@@ -34,6 +36,9 @@ export interface EasterEggModalProps {
 }
 
 export function EasterEggModal({ open, message, onClose }: EasterEggModalProps) {
+  const siteConfig = useSiteConfig();
+  const autoDismissMs = resolveScene1RuntimeConfig(siteConfig).easterEggDismissMs;
+  const footerHint = resolveFeedbackFormConfig(siteConfig).easterEggFooterHint;
   const [mounted, setMounted] = useState(false);
   const reduceMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -63,7 +68,7 @@ export function EasterEggModal({ open, message, onClose }: EasterEggModalProps) 
 
     const timer = window.setTimeout(() => {
       onCloseRef.current();
-    }, AUTO_DISMISS_MS);
+    }, autoDismissMs || AUTO_DISMISS_MS);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -294,7 +299,7 @@ export function EasterEggModal({ open, message, onClose }: EasterEggModalProps) 
               id={descId}
               className="mt-4 font-mono text-[11px] uppercase tracking-[0.2em] text-white/50"
             >
-              Click anywhere or press Esc to close
+              {footerHint}
             </p>
           </motion.div>
         </motion.div>

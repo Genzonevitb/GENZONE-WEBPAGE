@@ -61,6 +61,7 @@ export default function RegistrationModal({ event, onClose }: Props) {
   const [answers, setAnswers] = useState<Answers>({});
   const [state, setState] = useState<State>("loading");
   const [errorMsg, setErrorMsg] = useState("");
+  const [registeredCount, setRegisteredCount] = useState<number | null>(null);
   const honeypotRef = useRef<HTMLInputElement>(null);
   const accent = (event.accent ?? "cyan") as Accent;
 
@@ -83,6 +84,19 @@ export default function RegistrationModal({ event, onClose }: Props) {
     if (event.registration_deadline && new Date(event.registration_deadline) < new Date()) {
       setState("deadline"); return;
     }
+    // Load live registered count safely via SECURITY DEFINER RPC (silent no-op if SQL migration pending)
+    if (event.max_seats != null && event.max_seats > 0) {
+      supabase
+        .rpc("get_event_registration_count", { p_event_id: event.id })
+        .then(({ data, error }) => {
+          if (!error && typeof data === "number") {
+            setRegisteredCount(data);
+            if (data >= (event.max_seats ?? Infinity)) {
+              setState("full");
+            }
+          }
+        });
+    }
     // Load form fields
     supabase
       .from("event_form_fields")
@@ -91,7 +105,7 @@ export default function RegistrationModal({ event, onClose }: Props) {
       .order("sort_order")
       .then(({ data }) => {
         setFields((data as FormField[]) ?? []);
-        setState("form");
+        setState((prev) => (prev === "full" ? "full" : "form"));
       });
   }, [event]);
 
@@ -276,6 +290,11 @@ export default function RegistrationModal({ event, onClose }: Props) {
             <h2 className="font-display text-xl font-black text-white leading-tight truncate">
               {event.title}
             </h2>
+            {event.max_seats != null && event.max_seats > 0 && registeredCount !== null && (
+              <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-white/45">
+                {Math.max(0, event.max_seats - registeredCount)} / {event.max_seats} seats left
+              </p>
+            )}
           </div>
           <button
             onClick={onClose}
@@ -384,11 +403,11 @@ export default function RegistrationModal({ event, onClose }: Props) {
               <div className="p-6 pt-2 border-t border-white/10 shrink-0">
                 <button
                   type="submit"
-                  disabled={state === "submitting"}
+                  disabled={(state as State) === "submitting"}
                   className={`w-full flex items-center justify-center gap-2 font-mono text-sm uppercase tracking-widest py-3 rounded-xl transition-all disabled:opacity-50 ${accentText[accent]} bg-white/5 border border-current hover:bg-white/10`}
                 >
-                  {state === "submitting" && <Loader2 size={14} className="animate-spin" />}
-                  {state === "submitting" ? "Registering…" : "Register Now"}
+                  {(state as State) === "submitting" && <Loader2 size={14} className="animate-spin" />}
+                  {(state as State) === "submitting" ? "Registering…" : "Register Now"}
                 </button>
               </div>
             </form>

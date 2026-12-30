@@ -1,45 +1,12 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useSiteConfig } from "@/lib/config-context";
+import { resolveScene2TvConfig, type TvChannelConfig } from "@/lib/siteConfigResolvers";
 
 export interface TVStepSignal {
   seq: number;
   dir: 1 | -1;
 }
-
-interface BroadcastChannel {
-  code: string;
-  label: string;
-  filter: string;
-  tint: string;
-}
-
-const CHANNELS: readonly BroadcastChannel[] = [
-  {
-    code: "CH 01",
-    label: "RGB FLOW",
-    filter: "saturate(1.08) contrast(1.04)",
-    tint: "radial-gradient(circle at 50% 50%, rgba(255,34,154,0.12), rgba(0,217,255,0.12) 55%, transparent 82%)",
-  },
-  {
-    code: "CH 02",
-    label: "NEON PULSE",
-    filter: "hue-rotate(32deg) saturate(1.22) contrast(1.08)",
-    tint: "radial-gradient(circle at 38% 58%, rgba(255,208,0,0.18), rgba(255,42,148,0.18) 55%, transparent 85%)",
-  },
-  {
-    code: "CH 03",
-    label: "CYBER STATIC",
-    filter: "hue-rotate(-40deg) saturate(1.16) contrast(1.12)",
-    tint: "radial-gradient(circle at 60% 42%, rgba(0,224,255,0.22), rgba(168,85,247,0.18) 55%, transparent 85%)",
-  },
-  {
-    code: "CH 04",
-    label: "COLOR BARS",
-    filter: "saturate(0.92) contrast(1.18)",
-    tint:
-      "repeating-linear-gradient(90deg, rgba(255,42,148,0.16) 0 16.66%, rgba(255,212,0,0.12) 16.66% 33.33%, rgba(0,224,255,0.16) 33.33% 50%, rgba(168,85,247,0.14) 50% 66.66%, rgba(255,255,255,0.06) 66.66% 83.33%, rgba(0,0,0,0.18) 83.33% 100%)",
-  },
-];
 
 export interface TVBroadcastScreenProps {
   isPoweredOff?: boolean;
@@ -60,6 +27,10 @@ export function TVBroadcastScreen({
   reduceMotion = false,
   stepSignal = null,
 }: TVBroadcastScreenProps) {
+  const siteConfig = useSiteConfig();
+  const tvConfig = resolveScene2TvConfig(siteConfig);
+  const channels: readonly TvChannelConfig[] = tvConfig.channels;
+
   const [channelIdx, setChannelIdx] = useState(0);
   const [osdVisible, setOsdVisible] = useState(false);
   const lastSeqRef = useRef<number>(stepSignal?.seq ?? 0);
@@ -67,13 +38,13 @@ export function TVBroadcastScreen({
   useEffect(() => {
     if (!stepSignal || stepSignal.seq === lastSeqRef.current) return;
     lastSeqRef.current = stepSignal.seq;
-    setChannelIdx((prev) => (prev + stepSignal.dir + CHANNELS.length) % CHANNELS.length);
+    setChannelIdx((prev) => (prev + stepSignal.dir + channels.length) % channels.length);
     setOsdVisible(true);
     const timer = window.setTimeout(() => setOsdVisible(false), 1600);
     return () => window.clearTimeout(timer);
-  }, [stepSignal]);
+  }, [stepSignal, channels.length]);
 
-  const active = CHANNELS[channelIdx] ?? CHANNELS[0]!;
+  const active = channels[channelIdx % channels.length] ?? channels[0]!;
   const animateFluid = loopActive && !isUserPaused && !isPoweredOff && !reduceMotion;
 
   return (
@@ -107,7 +78,7 @@ export function TVBroadcastScreen({
         }}
       >
         <img
-          src="/scene2/tv-fluid-bg.jpg"
+          src={tvConfig.fluidImageUrl}
           alt="Neon RGB fluid broadcast display"
           width={1408}
           height={768}

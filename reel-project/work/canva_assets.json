@@ -1,0 +1,58 @@
+{
+  "logo": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9MmiFQg"
+    }
+  },
+  "heroOrb": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9MclmeY"
+    }
+  },
+  "heroBurst": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9BmmPzQ"
+    }
+  },
+  "tunnelMission": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9BeF3Aw"
+    }
+  },
+  "newspaper": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9GGbR8U"
+    }
+  },
+  "idCard": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9G6hwzo"
+    }
+  },
+  "galleryStalk": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9Cozlcw"
+    }
+  },
+  "panelZigzag": {
+    "ok": true,
+    "status": 201,
+    "data": {
+      "mediaId": "MAHe9ETu_sI"
+    }
+  }
+}

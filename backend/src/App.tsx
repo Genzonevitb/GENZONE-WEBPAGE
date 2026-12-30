@@ -14,6 +14,8 @@ import Settings from './pages/Settings'
 import HeroAdmin from './pages/HeroAdmin'
 import HeroScroll3DAdmin from './pages/HeroScroll3DAdmin'
 import SectionHeadingsAdmin from './pages/SectionHeadingsAdmin'
+import EditorialCopyAdmin from './pages/EditorialCopyAdmin'
+import Registrations from './pages/Registrations'
 import AlbumsAdmin from './pages/AlbumsAdmin'
 import IntroAdmin from './pages/IntroAdmin'
 import TextTypography from './pages/TextTypography'
@@ -36,6 +38,7 @@ export default function App() {
               <Route index element={<Dashboard />} />
               <Route path="events" element={<Events />} />
               <Route path="events/newspaper" element={<EventsNewspaperAdmin />} />
+              <Route path="events/registrations" element={<Registrations />} />
               <Route path="gallery" element={<Gallery />} />
               <Route path="gallery/albums" element={<AlbumsAdmin />} />
               <Route path="panel" element={<Panel />} />
@@ -50,6 +53,7 @@ export default function App() {
               <Route path="settings/hero" element={<HeroAdmin />} />
               <Route path="settings/hero/3d-scroll" element={<HeroScroll3DAdmin />} />
               <Route path="settings/sections" element={<SectionHeadingsAdmin />} />
+              <Route path="settings/editorial" element={<EditorialCopyAdmin />} />
 
               {/* Removed routes redirect to Dashboard */}
               <Route path="panel/popup-design" element={<Navigate to="/" replace />} />
@@ -58,7 +62,7 @@ export default function App() {
               <Route path="about/cube" element={<Navigate to="/" replace />} />
               <Route path="messages" element={<Navigate to="/" replace />} />
               <Route path="settings/about" element={<Navigate to="/" replace />} />
-              <Route path="registrations" element={<Navigate to="/" replace />} />
+              <Route path="registrations" element={<Navigate to="/events/registrations" replace />} />
             </Route>
           </Route>
 

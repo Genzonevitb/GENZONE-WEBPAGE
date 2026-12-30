@@ -930,3 +930,150 @@
     animation: none !important;
   }
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════════════
+ * PHASE 2 · EDITORIAL GALLERY TYPOGRAPHY, NAVBAR CLEARANCE & SHARP CONTROLS
+ * ══════════════════════════════════════════════════════════════════════════════ */
+html[data-editorial-type="true"] .eg-stage2-header {
+  top: max(var(--eg-nav-clear, 92px), calc(env(safe-area-inset-top) + 74px));
+  padding: 2px max(18px, env(safe-area-inset-right)) 6px max(18px, env(safe-area-inset-left));
+  z-index: 32;
+}
+
+html[data-editorial-type="true"] .eg-wordmark {
+  font-family: var(--font-editorial-sans);
+  font-size: clamp(0.8125rem, 1.35vw, 0.9375rem);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: rgba(238, 244, 250, 0.9);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.94);
+}
+
+html[data-editorial-type="true"] .eg-handwritten-text {
+  font-family: var(--font-editorial-display);
+  font-weight: 700;
+  font-size: clamp(2.15rem, 5.2vw, 4.1rem);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: #f3f6fa;
+  white-space: normal;
+  max-width: min(88vw, 18ch);
+  overflow-wrap: break-word;
+  margin-bottom: clamp(10px, 1.6dvh, 18px);
+  transform: translateY(8px);
+}
+
+@media (max-width: 768px) {
+  html[data-editorial-type="true"] .eg-handwritten-text {
+    font-size: clamp(2.05rem, 8.8vw, 3.15rem);
+    max-width: calc(100vw - 36px);
+  }
+}
+
+html[data-editorial-type="true"] .eg-handwritten-text.revealed {
+  clip-path: inset(0 0% 0 0);
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-height: 600px) {
+  html[data-editorial-type="true"] .eg-handwritten-text {
+    font-size: clamp(1.5rem, 5dvh, 2.25rem);
+    margin-bottom: 6px;
+  }
+  html[data-editorial-type="true"] .eg-hero-card {
+    width: clamp(120px, 28dvh, 200px);
+  }
+  html[data-editorial-type="true"] .eg-hero-cue {
+    margin-top: 6px;
+  }
+  html[data-editorial-type="true"] .eg-album-pills {
+    margin-top: 6px;
+  }
+}
+
+html[data-editorial-type="true"] .eg-hero-meta-count {
+  font-family: var(--font-editorial-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #7ae5ff;
+}
+
+html[data-editorial-type="true"] .eg-hero-meta-title {
+  margin-top: 2px;
+  font-family: var(--font-editorial-display);
+  font-size: clamp(1.15rem, 2.1vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+  color: #ffffff;
+}
+
+html[data-editorial-type="true"] .eg-hero-cue {
+  font-family: var(--font-editorial-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(226, 234, 244, 0.82);
+}
+
+/* Sharp squared thin-outline controls replacing generic rounded pills */
+html[data-editorial-type="true"] .eg-album-pill,
+html[data-editorial-type="true"] .eg-np-cta-badge,
+html[data-editorial-type="true"] .eg-header-btn,
+html[data-editorial-type="true"] .eg-lightbox-btn {
+  border-radius: 2px;
+  font-family: var(--font-editorial-sans);
+  text-transform: none;
+  letter-spacing: -0.005em;
+}
+
+html[data-editorial-type="true"] .eg-album-pill {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(10, 12, 16, 0.84);
+  color: rgba(238, 244, 250, 0.88);
+}
+
+html[data-editorial-type="true"] .eg-album-pill.active,
+html[data-editorial-type="true"] .eg-album-pill:hover {
+  border-color: rgba(108, 229, 255, 0.85);
+  background: rgba(108, 229, 255, 0.14);
+  color: #ffffff;
+}
+
+html[data-editorial-type="true"] .eg-np-cta-badge {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 7px 14px;
+}
+
+html[data-editorial-type="true"] .eg-header-btn {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+html[data-editorial-type="true"] .eg-lightbox-counter {
+  font-family: var(--font-editorial-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: rgba(238, 244, 250, 0.86);
+}
+
+html[data-editorial-type="true"] .eg-lightbox-caption {
+  font-family: var(--font-editorial-sans);
+  font-size: 0.875rem;
+  line-height: 1.48;
+  color: rgba(238, 244, 250, 0.88);
+}

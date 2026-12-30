@@ -39,6 +39,11 @@ interface FooterConfig {
   copyright_left: string
   copyright_right: string
 
+  // Map
+  map_heading: string
+  map_embed_url: string
+  map_search_url: string
+
   // Background
   bg_color: string
   padding_top: number
@@ -70,6 +75,10 @@ const DEFAULT: FooterConfig = {
 
   copyright_left:  '© {year} GENZONE',
   copyright_right: 'Turning Trends Into Tradition',
+
+  map_heading: 'Location Map',
+  map_embed_url: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3665.347!2d76.8519!3d23.0757!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x397ce93d0a8b9f7f%3A0x0!2sVIT%20Bhopal%20University!5e0!3m2!1sen!2sin!4v1600000000000!5m2!1sen!2sin',
+  map_search_url: 'https://www.google.com/maps/search/?api=1&query=VIT+Bhopal+University+Kothri+Kalan+Sehore+Madhya+Pradesh',
 
   bg_color: '#000000',
   padding_top: 96,
@@ -509,6 +518,28 @@ export default function FooterAdmin() {
             </div>
           </section>
 
+          {/* Location Map */}
+          <section className={sectionCls}>
+            <h3 className="font-mono text-xs font-bold uppercase tracking-widest text-white border-b border-border pb-2">
+              Location Map
+            </h3>
+            <div>
+              <label className={labelCls}>Map Section Heading</label>
+              <input value={cfg.map_heading} onChange={e => update('map_heading', e.target.value)}
+                className={inputCls} placeholder="Location Map" />
+            </div>
+            <div>
+              <label className={labelCls}>Google Maps Embed Iframe URL</label>
+              <input value={cfg.map_embed_url} onChange={e => update('map_embed_url', e.target.value)}
+                className={inputCls} placeholder="https://www.google.com/maps/embed?..." />
+            </div>
+            <div>
+              <label className={labelCls}>External Google Maps Link URL</label>
+              <input value={cfg.map_search_url} onChange={e => update('map_search_url', e.target.value)}
+                className={inputCls} placeholder="https://www.google.com/maps/search/?api=1&query=..." />
+            </div>
+          </section>
+
           {/* Copyright bar */}
           <section className={sectionCls}>
             <h3 className="font-mono text-xs font-bold uppercase tracking-widest text-white border-b border-border pb-2">
@@ -591,12 +622,12 @@ export default function FooterAdmin() {
                 </div>
                 <div className="flex-1 min-w-[120px]">
                   <p className={`font-mono text-[9px] uppercase tracking-widest mb-1 ${colorClass[cfg.contact_heading_color]}`}>
-                    Location Map
+                    {cfg.map_heading || 'Location Map'}
                   </p>
                   <div className="h-[120px] w-full overflow-hidden rounded-lg border border-white/20 relative">
                     <iframe
-                      title="VIT Bhopal Location Map Preview"
-                      src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3665.347!2d76.8519!3d23.0757!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x397ce93d0a8b9f7f%3A0x0!2sVIT%20Bhopal%20University!5e0!3m2!1sen!2sin!4v1600000000000!5m2!1sen!2sin"
+                      title={`${cfg.map_heading || 'Location Map'} Preview`}
+                      src={cfg.map_embed_url || DEFAULT.map_embed_url}
                       width="100%"
                       height="100%"
                       style={{ border: 0, pointerEvents: 'none' }}

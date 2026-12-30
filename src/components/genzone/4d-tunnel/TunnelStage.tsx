@@ -46,6 +46,8 @@ import {
   type WallBayGeometry,
   type WallGraffitiPlacement,
 } from "./timeline";
+import { EDITORIAL_TYPE_ENABLED } from "@/components/genzone/scene1/config";
+import { useEditorialCopy } from "./editorialCopy";
 import { resetTunnelBridge, tunnelBridge } from "./tunnelBridge";
 import { useTunnelCamera } from "./useTunnelCamera";
 import type { StationWallData } from "./wallTextTexture";
@@ -88,8 +90,11 @@ function checkWebGL2Support(): boolean {
   }
 }
 
-function formatPillarLabel(card: Scene2InfoCard, idx: number): string {
+function formatPillarLabel(card: Scene2InfoCard, idx: number, overrideKicker?: string): string {
   const num = card.number?.trim() || String(idx + 1).padStart(2, "0");
+  if (EDITORIAL_TYPE_ENABLED) {
+    return `${num}  ${overrideKicker || card.title}`;
+  }
   return `${num} // ${card.title}`;
 }
 
@@ -916,12 +921,15 @@ function MobileTunnelStage({
     })),
   });
 
+  const editorialCopy = useEditorialCopy();
+
   // Synchronize mobile V3 WebGL station wall textures whenever content updates
   useEffect(() => {
     const wallAccentKeys: ReadonlyArray<WallGraffitiPlacement["accent"]> = ["pink", "amber", "cyan", "lime"];
     const stationItems: StationWallData[] = primaryCards.slice(0, 4).map((card, idx) => {
       const themeKey = wallAccentKeys[idx % wallAccentKeys.length]!;
       const theme = BAY_ACCENTS[themeKey];
+      const edSlide = editorialCopy.slides[idx];
       const bayMessages = idx < 3 ? (messages[idx] ? [messages[idx]!] : []) : messages.slice(3);
       const bayExtras = idx === 3 ? extraCards : [];
       const stMeta = MOBILE_STATIONS[idx]!;
@@ -930,7 +938,7 @@ function MobileTunnelStage({
         heading: msg.heading,
         message: msg.message,
         personName: msg.person_name,
-        personRole: msg.person_role,
+        ...(msg.person_role ? { personRole: msg.person_role } : {}),
         accentHex: MSG_ACCENT_HEX_MOBILE[msg.accent] ?? theme.mobileHex,
       }));
       const mappedExtras = bayExtras.map((extra, eIdx) => ({
@@ -938,12 +946,23 @@ function MobileTunnelStage({
         eyebrow: formatPillarLabel(extra, 4 + eIdx),
         body: extra.body,
       }));
-      const hash = JSON.stringify([card.number, card.title, card.teaser, card.body, mappedExtras, mappedMsgs]);
+      const eyebrow = formatPillarLabel(card, idx, edSlide?.kickerLabel);
+      const hash = JSON.stringify([
+        EDITORIAL_TYPE_ENABLED,
+        editorialCopy.variant,
+        card.number,
+        card.title,
+        card.teaser,
+        card.body,
+        eyebrow,
+        mappedExtras,
+        mappedMsgs,
+      ]);
       return {
         key: stMeta.key as StationWallData["key"],
         wallSide: (stMeta.wallSide === 1 ? 1 : -1) as -1 | 1,
         depthFrac: stMeta.depthFrac,
-        eyebrow: formatPillarLabel(card, idx),
+        eyebrow,
         title: card.title,
         teaser: card.teaser,
         body: card.body,
@@ -957,7 +976,7 @@ function MobileTunnelStage({
     return () => {
       tunnelBridge.state.mobileStationsData = [];
     };
-  }, [primaryCards, extraCards, messages]);
+  }, [primaryCards, extraCards, messages, editorialCopy]);
 
   // Update shared WebGL station corridor metrics (straight-on walls during active station hold)
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { DEFAULT_ABOUT_VOICES, type AboutVoiceMessage } from "@/content/aboutVoices";
+import { EDITORIAL_TYPE_ENABLED } from "@/components/genzone/scene1/config";
 
 /**
  * Single source of truth for the smartphone bezel & inner screen geometry (% of phone outer box).
@@ -129,7 +130,9 @@ export const DEFAULT_SCENE2_CARDS: readonly Scene2InfoCard[] = [
     id: "card-01",
     number: "01",
     title: "About GenZone",
-    teaser: "Get to know the people and the vibe.",
+    teaser: EDITORIAL_TYPE_ENABLED
+      ? "Design, code, film, and campus builds."
+      : "Get to know the people and the vibe.",
     body: "GenZone is the college's creative and technical club — a crew of designers, coders, filmmakers, artists and curious minds who'd rather build than sit still.",
     draft: true,
   },
@@ -137,7 +140,9 @@ export const DEFAULT_SCENE2_CARDS: readonly Scene2InfoCard[] = [
     id: "card-02",
     number: "02",
     title: "Our Mission",
-    teaser: "What we're here to do.",
+    teaser: EDITORIAL_TYPE_ENABLED
+      ? "Make things worth showing up for."
+      : "What we're here to do.",
     body: "Build things worth showing up for. We give students a space where bold experiments, hands-on projects, and creative teamwork turn ideas into real experiences beyond the classroom.",
     draft: true,
   },
@@ -145,7 +150,9 @@ export const DEFAULT_SCENE2_CARDS: readonly Scene2InfoCard[] = [
     id: "card-03",
     number: "03",
     title: "Our Vision",
-    teaser: "Where we're headed.",
+    teaser: EDITORIAL_TYPE_ENABLED
+      ? "Open studio space across campus."
+      : "Where we're headed.",
     body: "Where creativity gets louder, ideas get bolder, and possibilities have no limits — a campus stage where every maker can code, design, film, or organize together.",
     draft: true,
   },
@@ -153,7 +160,9 @@ export const DEFAULT_SCENE2_CARDS: readonly Scene2InfoCard[] = [
     id: "card-04",
     number: "04",
     title: "The GenZone Experience",
-    teaser: "What makes us different.",
+    teaser: EDITORIAL_TYPE_ENABLED
+      ? "How projects actually happen."
+      : "What makes us different.",
     body: "Not another club. Hands-on workshops, hackathons, showcases and campus experiences built because students step up with wild ideas and back each other to ship them.",
     draft: true,
   },

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import ImageDropzone from '@/components/ImageDropzone'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import Scene2TvRuntimePanel from '@/components/Scene2TvRuntimePanel'
 
 type VoiceAccent = 'pink' | 'cyan' | 'yellow'
 
@@ -325,6 +326,16 @@ export default function Scene2TVAdmin() {
           </label>
         </div>
       </form>
+
+      {/* Studio & Channel CMS (site_config scene2.tv) */}
+      <Scene2TvRuntimePanel
+        heading={tvHeading}
+        autoplay={autoplay}
+        onSyncTopSettings={(h, a) => {
+          setTvHeading(h)
+          setAutoplay(a)
+        }}
+      />
 
       {/* Messages List */}
       <section className="rounded-2xl border border-border bg-charcoal p-5 space-y-4">
