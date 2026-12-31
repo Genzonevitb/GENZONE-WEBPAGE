@@ -6,8 +6,70 @@
  * so Scene 2 Phase 2 can render the testimonial carousel inside the TV screen.
  */
 import { ChevronLeft, ChevronRight, Pause, Play, Power } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import "./RetroTVFrame.css";
+
+const NOISE_WIDTH = 240;
+const NOISE_HEIGHT = 160;
+const NOISE_FRAME_MS = 55;
+
+function TVOffStaticNoise() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return;
+
+    const imageData = ctx.createImageData(NOISE_WIDTH, NOISE_HEIGHT);
+    const data = imageData.data;
+
+    const drawFrame = () => {
+      for (let y = 0; y < NOISE_HEIGHT; y++) {
+        // Occasional subtle horizontal snow-interference band
+        const rowBoost = Math.random() < 0.065 ? (Math.random() * 52) | 0 : 0;
+        const rowOffset = y * NOISE_WIDTH * 4;
+        for (let x = 0; x < NOISE_WIDTH; x++) {
+          const r = Math.random();
+          // High-contrast classic black-and-white CRT snow distribution
+          let v = r < 0.42 ? (r * 130) | 0 : r < 0.78 ? (95 + (r - 0.42) * 260) | 0 : (190 + (r - 0.78) * 295) | 0;
+          if (rowBoost) v = Math.min(255, v + rowBoost);
+          const i = rowOffset + x * 4;
+          data[i] = v;
+          data[i + 1] = v;
+          data[i + 2] = v;
+          data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(imageData, 0, 0);
+    };
+
+    drawFrame();
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (prefersReduced) return;
+
+    const timer = window.setInterval(drawFrame, NOISE_FRAME_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="s2tv-off-noise" data-s2tv-noise="true" aria-hidden="true">
+      <canvas
+        ref={canvasRef}
+        width={NOISE_WIDTH}
+        height={NOISE_HEIGHT}
+        className="s2tv-off-noise-canvas"
+      />
+      <div className="s2tv-off-noise-roll" />
+      <div className="s2tv-off-noise-scanlines" />
+      <div className="s2tv-off-noise-vignette" />
+    </div>
+  );
+}
 
 export interface RetroTVFrameProps {
   /** Custom content rendered inside the TV screen slot. Falls back to static/color-bars test screen. */
@@ -146,6 +208,7 @@ export function RetroTVFrame({
                       </div>
                     )}
                   </div>
+                  {isOff && <TVOffStaticNoise />}
                   <div className={`s2tv-crt-flash ${isOff ? "s2tv-crt-flash--off" : ""}`} aria-hidden="true" />
                 </div>
               </div>

@@ -7,6 +7,7 @@
  */
 
 import { EDITORIAL_TYPE_ENABLED, TUNNEL_FIX_ENABLED } from "@/components/genzone/scene1/config";
+import { getGalleryGateTelemetry } from "@/lib/scrollLockManager";
 
 export const NATIVE_TOUCH_SCROLL = true;
 
@@ -284,10 +285,13 @@ function installDebugScrollOverlay(): () => void {
 
     const vvH = window.visualViewport ? Math.round(window.visualViewport.height) : "-";
     const docH = Math.round(document.documentElement.scrollHeight);
+    const gate = getGalleryGateTelemetry();
     const lines = [
       `[scroll-debug] flag=${NATIVE_TOUCH_SCROLL} mobile=${isMobileTouchViewport()}`,
       `scrollY=${sy} | docH=${docH} | innerH=${window.innerHeight} | vvH=${vvH}`,
       `vhStable=${Math.round(stableHeightPx)}px | active=${getActiveSectionLabel()}`,
+      `gate=${gate.enabled} state=${gate.transitionState} | intent=${gate.intentPx}/${gate.intentThresholdPx}px (${gate.intentDir})`,
+      `lock=${gate.locked}(n=${gate.lockCount}${gate.lockReasons.length ? `:${gate.lockReasons.join(",")}` : ""}) | cooldown=${gate.cooldownRemainingMs}ms`,
       ...debugLogBuffer.slice(-5).map((e) => `${e.ts} [${e.label}] ${e.detail}`),
     ];
     hud.textContent = lines.join("\n");

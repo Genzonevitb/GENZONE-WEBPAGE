@@ -23,6 +23,14 @@ import {
   registerCancellableSmoothScroll,
   shouldIgnoreMobileResize,
 } from "@/lib/mobileScrollStability";
+import {
+  GALLERY_GATE_CONFIG,
+  GALLERY_GATE_ENABLED,
+  acquireScrollLock,
+  updateGalleryGateTelemetry,
+  type GalleryGateTransitionState,
+  type ScrollLockHandle,
+} from "@/lib/scrollLockManager";
 import "./editorialGallery.css";
 
 export interface EditorialDbPhoto {
@@ -220,6 +228,9 @@ export function EditorialGallery({
   const shadeLeftRef = useRef<HTMLDivElement | null>(null);
   const shadeRightRef = useRef<HTMLDivElement | null>(null);
   const ctaBadgeRef = useRef<HTMLDivElement | null>(null);
+  const ctaFillRef = useRef<HTMLSpanElement | null>(null);
+  const mobileIntentBadgeRef = useRef<HTMLDivElement | null>(null);
+  const mobileIntentFillRef = useRef<HTMLSpanElement | null>(null);
 
   const mobileTopRef = useRef<HTMLDivElement | null>(null);
   const mobileBottomRef = useRef<HTMLDivElement | null>(null);
@@ -259,7 +270,16 @@ export function EditorialGallery({
     smoothMouseY: 0,
     lastHandwritten: false,
     lastCue: false,
+    gateState: "idle" as GalleryGateTransitionState,
+    intentPx: 0,
+    intentDir: "none" as "none" | "down" | "up",
+    intentLastInputAt: 0,
+    cooldownEndsAt: 0,
+    pendingTargetState: "settled" as "settled" | "idle",
   });
+  const gateLockRef = useRef<ScrollLockHandle | null>(null);
+  const gateStartForwardRef = useRef<(() => void) | null>(null);
+  const gateStartReverseRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -578,6 +598,12 @@ export function EditorialGallery({
       splitTapStartRef.current.moved = false;
       return;
     }
+    if (GALLERY_GATE_ENABLED && gateStartForwardRef.current) {
+      const rt = runtimeRef.current;
+      if (rt.gateState === "playing-forward" || rt.gateState === "cooldown") return;
+      gateStartForwardRef.current();
+      return;
+    }
     const track = trackRef.current;
     if (!track || typeof window === "undefined") return;
     const rect = track.getBoundingClientRect();
@@ -784,20 +810,26 @@ export function EditorialGallery({
       bounds.lastH = NATIVE_TOUCH_SCROLL ? rawH : stableH;
       bounds.maxScroll = Math.max(1, track.offsetHeight - stableH);
 
-      if (EDITORIAL_TYPE_ENABLED && stickyStageRef.current) {
+      if (stickyStageRef.current) {
         const navEl = document.querySelector<HTMLElement>('nav[aria-label="Primary navigation"]');
-        const logoEl = document.querySelector<HTMLElement>('button[aria-label$=" home"], header a[href="#hero"]');
+        const logoEl = document.querySelector<HTMLElement>(
+          'a[aria-label$=" home"], button[aria-label$=" home"], header a[href="#hero"]',
+        );
         const navBottom = navEl ? navEl.getBoundingClientRect().bottom : 0;
         const logoBottom = logoEl ? logoEl.getBoundingClientRect().bottom : 0;
-        const fallbackBottom = nextW >= 768 ? 74 : 56;
-        const navClearPx = Math.ceil(Math.max(navBottom, logoBottom, fallbackBottom) + 20);
+        const fallbackBottom = nextW >= 768 ? 74 : 58;
+        const navClearPx = Math.ceil(Math.max(navBottom, logoBottom, fallbackBottom) + 16);
         stickyStageRef.current.style.setProperty("--eg-nav-clear", `${navClearPx}px`);
         if (heroAnchorRef.current) {
           const headerH = stage2HeaderRef.current?.offsetHeight || 22;
-          const anchorHMeasured = heroAnchorRef.current.offsetHeight || 380;
-          const minHeroCenter = navClearPx + headerH + 14 + Math.ceil(anchorHMeasured * 0.5);
-          const heroCenter = Math.max(Math.round(stableH * 0.53), minHeroCenter);
-          heroAnchorRef.current.style.top = `${heroCenter}px`;
+          const anchorHMeasured = heroAnchorRef.current.offsetHeight || 420;
+          const safeGapAboveHeading = 16;
+          const minHeroCenter = navClearPx + headerH + safeGapAboveHeading + Math.ceil(anchorHMeasured * 0.5);
+          const remainingMid = navClearPx + headerH + Math.round((stableH - navClearPx - headerH) * 0.5);
+          const heroCenter = Math.max(remainingMid, minHeroCenter);
+          const maxHeroCenter = Math.max(minHeroCenter, stableH - Math.ceil(anchorHMeasured * 0.5) - 16);
+          const clampedCenter = Math.min(heroCenter, maxHeroCenter);
+          heroAnchorRef.current.style.top = `${Math.max(minHeroCenter, clampedCenter)}px`;
         }
       } else if (heroAnchorRef.current?.style.top) {
         heroAnchorRef.current.style.top = "";
@@ -838,12 +870,415 @@ export function EditorialGallery({
       }
     };
 
+    const getActiveThreshold = (isTouch: boolean) =>
+      isTouch
+        ? GALLERY_GATE_CONFIG.INTENT_THRESHOLD_TOUCH_PX
+        : GALLERY_GATE_CONFIG.INTENT_THRESHOLD_PX;
+
+    let cooldownTimer: number | null = null;
+    let intentResetTimer: number | null = null;
+    let edgeListenersAttached = false;
+    let lastTouchY: number | null = null;
+    let activeEdgeDir: "none" | "down" | "up" = "none";
+    let paintSettledFrame: ((now: number) => void) | null = null;
+    let rafStarter: (() => void) | null = null;
+
+    const pushGateDomAndTelemetry = (thrOverride?: number) => {
+      const rt = runtimeRef.current;
+      const thr = thrOverride ?? getActiveThreshold(isMobileTouchViewport());
+      const ratio = Math.min(1, Math.max(0, rt.intentPx / Math.max(1, thr)));
+
+      updateGalleryGateTelemetry({
+        transitionState: rt.gateState,
+        intentPx: rt.intentPx,
+        intentThresholdPx: thr,
+        intentDir: rt.intentDir,
+        cooldownEndsAt: rt.cooldownEndsAt,
+      });
+
+      track.dataset["galleryGateState"] = rt.gateState;
+      track.dataset["galleryIntent"] = String(Math.round(rt.intentPx));
+      track.dataset["galleryLocked"] = gateLockRef.current ? "true" : "false";
+      track.dataset["galleryCooldown"] = String(
+        Math.max(0, Math.round(rt.cooldownEndsAt - performance.now())),
+      );
+
+      if (ctaFillRef.current) {
+        const downRatio = rt.intentDir === "down" ? ratio : 0;
+        ctaFillRef.current.style.transform = `scaleX(${downRatio.toFixed(4)})`;
+        ctaFillRef.current.style.opacity = downRatio > 0.01 ? "1" : "0";
+      }
+      if (ctaBadgeRef.current) {
+        ctaBadgeRef.current.style.setProperty(
+          "--eg-intent",
+          (rt.intentDir === "down" ? ratio : 0).toFixed(4),
+        );
+      }
+      if (mobileIntentFillRef.current && mobileIntentBadgeRef.current) {
+        const showMob = ratio > 0.02 && (rt.gateState === "armed-down" || rt.gateState === "armed-up");
+        mobileIntentBadgeRef.current.style.opacity = showMob ? "1" : "0";
+        mobileIntentFillRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
+    };
+
+    const resetIntent = () => {
+      if (intentResetTimer !== null) {
+        window.clearTimeout(intentResetTimer);
+        intentResetTimer = null;
+      }
+      const rt = runtimeRef.current;
+      if (rt.intentPx !== 0 || rt.intentDir !== "none") {
+        rt.intentPx = 0;
+        rt.intentDir = "none";
+        pushGateDomAndTelemetry();
+      }
+    };
+
+    const releaseGateLock = () => {
+      if (cooldownTimer !== null) {
+        window.clearTimeout(cooldownTimer);
+        cooldownTimer = null;
+      }
+      const handle = gateLockRef.current;
+      gateLockRef.current = null;
+      handle?.release();
+      runtimeRef.current.cooldownEndsAt = 0;
+    };
+
+    const finishTransitionTo = (targetState: "settled" | "idle") => {
+      const rt = runtimeRef.current;
+      rt.autoSeqActive = false;
+      if (targetState === "settled") {
+        rt.completedFromAbove = true;
+        rt.seqProgress = 1;
+      } else {
+        rt.completedFromAbove = false;
+        rt.seqProgress = 0;
+        rt.lastHandwritten = false;
+        rt.lastCue = false;
+        handwrittenRef.current?.classList.remove("revealed");
+        heroCueRef.current?.classList.remove("visible");
+      }
+      rt.gateState = targetState;
+      releaseGateLock();
+      if (rt.gateState === "settled" || rt.gateState === "idle") {
+        // Re-measure heading clearance after settle in case fonts/layout shifted
+        measure(true);
+      }
+      resetIntent();
+      syncStickyEngagement();
+      paintSettledFrame?.(performance.now());
+      syncEdgeListeners();
+    };
+
+    const beginCooldown = (targetState: "settled" | "idle") => {
+      const rt = runtimeRef.current;
+      rt.autoSeqActive = false;
+      rt.pendingTargetState = targetState;
+      rt.gateState = "cooldown";
+      rt.cooldownEndsAt = performance.now() + GALLERY_GATE_CONFIG.COOLDOWN_MS;
+      resetIntent();
+      pushGateDomAndTelemetry();
+
+      if (cooldownTimer !== null) window.clearTimeout(cooldownTimer);
+      cooldownTimer = window.setTimeout(() => {
+        cooldownTimer = null;
+        finishTransitionTo(targetState);
+      }, GALLERY_GATE_CONFIG.COOLDOWN_MS);
+    };
+
+    const startForwardTransition = () => {
+      const rt = runtimeRef.current;
+      if (rt.gateState === "playing-forward" || rt.gateState === "cooldown") return;
+      detachEdgeListeners();
+      resetIntent();
+      rt.completedFromAbove = true;
+      rt.pendingTargetState = "settled";
+      rt.gateState = "playing-forward";
+      rt.lastHandwritten = false;
+      rt.lastCue = false;
+      handwrittenRef.current?.classList.remove("revealed");
+      heroCueRef.current?.classList.remove("visible");
+
+      const animDurMs = reduceMotion
+        ? GALLERY_GATE_CONFIG.REDUCED_MOTION_MS
+        : Math.max(1000, tunnelDurationMsRef.current || 3500);
+      const maxLockMs =
+        animDurMs + GALLERY_GATE_CONFIG.COOLDOWN_MS + GALLERY_GATE_CONFIG.FAILSAFE_EXTRA_MS;
+
+      releaseGateLock();
+      gateLockRef.current = acquireScrollLock("gallery-forward", maxLockMs, () => {
+        finishTransitionTo("settled");
+      });
+
+      rt.autoSeqActive = true;
+      rt.seqProgress = Math.max(rt.seqProgress, 0.005);
+      syncStickyEngagement();
+      pushGateDomAndTelemetry();
+      rafStarter?.();
+    };
+
+    const startReverseTransition = () => {
+      const rt = runtimeRef.current;
+      if (rt.gateState === "playing-reverse" || rt.gateState === "cooldown") return;
+      detachEdgeListeners();
+      resetIntent();
+      rt.pendingTargetState = "idle";
+      rt.gateState = "playing-reverse";
+
+      const animDurMs = reduceMotion
+        ? GALLERY_GATE_CONFIG.REDUCED_MOTION_MS
+        : Math.max(1000, Math.round((tunnelDurationMsRef.current || 3500) * 0.65));
+      const maxLockMs =
+        animDurMs + GALLERY_GATE_CONFIG.COOLDOWN_MS + GALLERY_GATE_CONFIG.FAILSAFE_EXTRA_MS;
+
+      releaseGateLock();
+      gateLockRef.current = acquireScrollLock("gallery-reverse", maxLockMs, () => {
+        finishTransitionTo("idle");
+      });
+
+      rt.autoSeqActive = true;
+      rt.seqProgress = Math.min(rt.seqProgress, 0.995);
+      syncStickyEngagement();
+      pushGateDomAndTelemetry();
+      rafStarter?.();
+    };
+
+    gateStartForwardRef.current = startForwardTransition;
+    gateStartReverseRef.current = startReverseTransition;
+
+    const normalizeWheelDelta = (e: WheelEvent): number => {
+      if (e.deltaMode === 1) return e.deltaY * 16;
+      if (e.deltaMode === 2) return e.deltaY * (bounds.vh || window.innerHeight || 900);
+      return e.deltaY;
+    };
+
+    const feedIntentDelta = (deltaPx: number, dir: "down" | "up", isTouch: boolean): boolean => {
+      const rt = runtimeRef.current;
+      const thr = getActiveThreshold(isTouch);
+      const now = performance.now();
+
+      // Clear stale intent if paused longer than INTENT_RESET_MS
+      if (rt.intentLastInputAt > 0 && now - rt.intentLastInputAt > GALLERY_GATE_CONFIG.INTENT_RESET_MS) {
+        rt.intentPx = 0;
+        rt.intentDir = "none";
+      }
+
+      if (rt.intentDir !== dir) {
+        rt.intentPx = 0;
+        rt.intentDir = dir;
+      }
+
+      rt.intentLastInputAt = now;
+      rt.intentPx = Math.min(thr * 1.25, rt.intentPx + Math.abs(deltaPx));
+      if (intentResetTimer !== null) window.clearTimeout(intentResetTimer);
+      intentResetTimer = window.setTimeout(() => {
+        intentResetTimer = null;
+        if (!runtimeRef.current.autoSeqActive && runtimeRef.current.gateState !== "cooldown") {
+          resetIntent();
+        }
+      }, GALLERY_GATE_CONFIG.INTENT_RESET_MS);
+      pushGateDomAndTelemetry(thr);
+
+      if (rt.intentPx >= thr) {
+        if (dir === "down") startForwardTransition();
+        else startReverseTransition();
+        return true;
+      }
+      start();
+      return false;
+    };
+
+    const onEdgeWheel = (e: WheelEvent) => {
+      if (!GALLERY_GATE_ENABLED || stage3Open || gateLockRef.current) return;
+      const dy = normalizeWheelDelta(e);
+      if (Math.abs(dy) < 0.5) return;
+      const rt = runtimeRef.current;
+
+      if (activeEdgeDir === "down") {
+        if (dy > 0) {
+          if (e.cancelable) e.preventDefault();
+          feedIntentDelta(dy, "down", false);
+        } else if (dy < 0 && rt.intentPx > 0) {
+          // Upward wheel reduces accumulator; once 0, normal upward scroll proceeds
+          rt.intentPx = Math.max(0, rt.intentPx + dy);
+          if (rt.intentPx === 0) rt.intentDir = "none";
+          pushGateDomAndTelemetry();
+        }
+      } else if (activeEdgeDir === "up") {
+        if (dy < 0) {
+          if (e.cancelable) e.preventDefault();
+          feedIntentDelta(Math.abs(dy), "up", false);
+        } else if (dy > 0 && rt.intentPx > 0) {
+          rt.intentPx = Math.max(0, rt.intentPx - dy);
+          if (rt.intentPx === 0) rt.intentDir = "none";
+          pushGateDomAndTelemetry();
+        }
+      }
+    };
+
+    const onEdgeTouchStart = (e: TouchEvent) => {
+      lastTouchY = e.touches[0]?.clientY ?? null;
+    };
+
+    const onEdgeTouchMove = (e: TouchEvent) => {
+      if (!GALLERY_GATE_ENABLED || stage3Open || gateLockRef.current) return;
+      const curY = e.touches[0]?.clientY;
+      if (curY === undefined) return;
+      if (lastTouchY === null) {
+        lastTouchY = curY;
+        return;
+      }
+      const fingerMoveUp = lastTouchY - curY; // > 0 means scroll down
+      lastTouchY = curY;
+      if (Math.abs(fingerMoveUp) < 0.5) return;
+      const rt = runtimeRef.current;
+
+      if (activeEdgeDir === "down") {
+        if (fingerMoveUp > 0) {
+          if (e.cancelable) e.preventDefault();
+          feedIntentDelta(fingerMoveUp, "down", true);
+        } else if (rt.intentPx > 0) {
+          rt.intentPx = Math.max(0, rt.intentPx + fingerMoveUp);
+          if (rt.intentPx === 0) rt.intentDir = "none";
+          pushGateDomAndTelemetry();
+        }
+      } else if (activeEdgeDir === "up") {
+        if (fingerMoveUp < 0) {
+          if (e.cancelable) e.preventDefault();
+          feedIntentDelta(Math.abs(fingerMoveUp), "up", true);
+        } else if (rt.intentPx > 0) {
+          rt.intentPx = Math.max(0, rt.intentPx - fingerMoveUp);
+          if (rt.intentPx === 0) rt.intentDir = "none";
+          pushGateDomAndTelemetry();
+        }
+      }
+    };
+
+    const onEdgeTouchEnd = () => {
+      lastTouchY = null;
+    };
+
+    const onEdgeKeyDown = (e: KeyboardEvent) => {
+      if (!GALLERY_GATE_ENABLED || stage3Open || gateLockRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tgt = e.target;
+      if (tgt instanceof Element && tgt.closest('input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+
+      if (activeEdgeDir === "down") {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          feedIntentDelta(GALLERY_GATE_CONFIG.KEY_ARROW_STEP_PX, "down", false);
+        } else if (e.key === "PageDown" || e.key === " ") {
+          e.preventDefault();
+          feedIntentDelta(GALLERY_GATE_CONFIG.KEY_PAGE_STEP_PX, "down", false);
+        } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+          resetIntent();
+        }
+      } else if (activeEdgeDir === "up") {
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          feedIntentDelta(GALLERY_GATE_CONFIG.KEY_ARROW_STEP_PX, "up", false);
+        } else if (e.key === "PageUp") {
+          e.preventDefault();
+          feedIntentDelta(GALLERY_GATE_CONFIG.KEY_PAGE_STEP_PX, "up", false);
+        } else if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+          resetIntent();
+        }
+      }
+    };
+
+    function attachEdgeListeners(dir: "down" | "up") {
+      if (edgeListenersAttached && activeEdgeDir === dir) return;
+      activeEdgeDir = dir;
+      if (edgeListenersAttached) return;
+      edgeListenersAttached = true;
+      window.addEventListener("wheel", onEdgeWheel, { passive: false });
+      window.addEventListener("touchstart", onEdgeTouchStart, { passive: true });
+      window.addEventListener("touchmove", onEdgeTouchMove, { passive: false });
+      window.addEventListener("touchend", onEdgeTouchEnd, { passive: true });
+      window.addEventListener("touchcancel", onEdgeTouchEnd, { passive: true });
+      window.addEventListener("keydown", onEdgeKeyDown);
+    }
+
+    function detachEdgeListeners() {
+      activeEdgeDir = "none";
+      lastTouchY = null;
+      if (!edgeListenersAttached) return;
+      edgeListenersAttached = false;
+      window.removeEventListener("wheel", onEdgeWheel);
+      window.removeEventListener("touchstart", onEdgeTouchStart);
+      window.removeEventListener("touchmove", onEdgeTouchMove);
+      window.removeEventListener("touchend", onEdgeTouchEnd);
+      window.removeEventListener("touchcancel", onEdgeTouchEnd);
+      window.removeEventListener("keydown", onEdgeKeyDown);
+    }
+
+    function syncEdgeListeners() {
+      if (!GALLERY_GATE_ENABLED || stage3Open) {
+        detachEdgeListeners();
+        return;
+      }
+      const rt = runtimeRef.current;
+      if (rt.gateState === "playing-forward" || rt.gateState === "playing-reverse" || rt.gateState === "cooldown") {
+        detachEdgeListeners();
+        return;
+      }
+      const y = window.scrollY;
+      const atNewspaperBottom = y >= bounds.top - 18 && y <= bounds.top + 60;
+      const atGalleryTop = y >= bounds.top - 32 && y <= bounds.top + 60;
+
+      if (rt.gateState === "idle" || rt.gateState === "armed-down") {
+        if (atNewspaperBottom) {
+          rt.gateState = "armed-down";
+          attachEdgeListeners("down");
+        } else {
+          rt.gateState = "idle";
+          detachEdgeListeners();
+          resetIntent();
+        }
+        pushGateDomAndTelemetry();
+      } else if (rt.gateState === "settled" || rt.gateState === "armed-up") {
+        if (y < bounds.top - 32) {
+          // Scrolled back above the gallery top -> reset cleanly to idle so newspaper shows & replays next pass
+          rt.gateState = "idle";
+          rt.completedFromAbove = false;
+          rt.seqProgress = 0;
+          rt.lastHandwritten = false;
+          rt.lastCue = false;
+          handwrittenRef.current?.classList.remove("revealed");
+          heroCueRef.current?.classList.remove("visible");
+          detachEdgeListeners();
+          resetIntent();
+        } else if (atGalleryTop) {
+          rt.gateState = "armed-up";
+          attachEdgeListeners("up");
+        } else {
+          rt.gateState = "settled";
+          detachEdgeListeners();
+          resetIntent();
+        }
+        pushGateDomAndTelemetry();
+      }
+    }
+
     const syncStickyEngagement = () => {
       const y = window.scrollY;
-      const engagedAbove = y >= bounds.top - 1;
-      const pastGalleryStage = y > bounds.top + bounds.maxScroll + bounds.vh + 40;
-      const visibleOnScreen = engagedAbove && !pastGalleryStage;
-      const interactiveZone = engagedAbove && y <= bounds.top + bounds.maxScroll + 20;
+      const rt = runtimeRef.current;
+      const gateShowingOverlay =
+        GALLERY_GATE_ENABLED &&
+        (rt.gateState === "playing-forward" ||
+          rt.gateState === "playing-reverse" ||
+          rt.gateState === "cooldown" ||
+          rt.gateState === "settled" ||
+          rt.gateState === "armed-up");
+      const engagedAbove = gateShowingOverlay || y >= bounds.top - 1;
+      const pastGalleryStage = !gateShowingOverlay && y > bounds.top + bounds.maxScroll + bounds.vh + 40;
+      const visibleOnScreen =
+        engagedAbove && (!pastGalleryStage || rt.gateState === "playing-forward" || rt.gateState === "cooldown");
+      const interactiveZone = engagedAbove && (gateShowingOverlay || y <= bounds.top + bounds.maxScroll + 20);
 
       if (stickyStageRef.current) {
         stickyStageRef.current.style.visibility = visibleOnScreen ? "visible" : "hidden";
@@ -859,39 +1294,68 @@ export function EditorialGallery({
       }
     };
 
-    let paintSettledFrame: ((now: number) => void) | null = null;
-
     const syncScroll = () => {
       const rt = runtimeRef.current;
       const y = window.scrollY;
-      const triggerEnterY = bounds.top + 8;
-      const resetTopY = bounds.top - 14;
-      const pastBottomY = bounds.top + bounds.maxScroll + 24;
 
-      if (y < resetTopY) {
-        rt.autoSeqActive = false;
-        rt.completedFromAbove = false;
-        rt.seqProgress = 0;
-        rt.lastHandwritten = false;
-        rt.lastCue = false;
-        handwrittenRef.current?.classList.remove("revealed");
-        heroCueRef.current?.classList.remove("visible");
-      } else if (y > pastBottomY) {
-        rt.autoSeqActive = false;
-        rt.completedFromAbove = true;
-        rt.seqProgress = 1;
-      } else if (y >= triggerEnterY && !rt.completedFromAbove) {
-        rt.completedFromAbove = true;
-        if (reduceMotion) {
+      if (GALLERY_GATE_ENABLED) {
+        // While playing or in cooldown, keep the animation uninterrupted!
+        if (rt.gateState === "playing-forward" || rt.gateState === "playing-reverse" || rt.gateState === "cooldown") {
+          syncStickyEngagement();
+          return;
+        }
+        // If someone jumped directly deep past the gallery (e.g. nav click to #panel/#feedback)
+        const pastBottomY = bounds.top + bounds.maxScroll + 40;
+        if (y > pastBottomY && rt.gateState !== "settled" && rt.gateState !== "armed-up") {
           rt.autoSeqActive = false;
+          rt.completedFromAbove = true;
           rt.seqProgress = 1;
+          rt.gateState = "settled";
+          detachEdgeListeners();
+          resetIntent();
+        } else if (
+          !stage3Open &&
+          bounds.maxScroll > 10 &&
+          (rt.gateState === "idle" || rt.gateState === "armed-down") &&
+          y > bounds.top + 60 &&
+          y <= pastBottomY
+        ) {
+          // A fast wheel/trackpad/touch flick crossed past the 60px edge arming window:
+          // lock & play the full split + 3D tunnel animation instead of skipping it silently.
+          startForwardTransition();
         } else {
-          rt.autoSeqActive = true;
-          rt.seqProgress = Math.max(rt.seqProgress, 0.005);
+          syncEdgeListeners();
+        }
+      } else {
+        const triggerEnterY = bounds.top + 8;
+        const resetTopY = bounds.top - 14;
+        const pastBottomY = bounds.top + bounds.maxScroll + 24;
+
+        if (y < resetTopY) {
+          rt.autoSeqActive = false;
+          rt.completedFromAbove = false;
+          rt.seqProgress = 0;
           rt.lastHandwritten = false;
           rt.lastCue = false;
           handwrittenRef.current?.classList.remove("revealed");
           heroCueRef.current?.classList.remove("visible");
+        } else if (y > pastBottomY) {
+          rt.autoSeqActive = false;
+          rt.completedFromAbove = true;
+          rt.seqProgress = 1;
+        } else if (y >= triggerEnterY && !rt.completedFromAbove) {
+          rt.completedFromAbove = true;
+          if (reduceMotion) {
+            rt.autoSeqActive = false;
+            rt.seqProgress = 1;
+          } else {
+            rt.autoSeqActive = true;
+            rt.seqProgress = Math.max(rt.seqProgress, 0.005);
+            rt.lastHandwritten = false;
+            rt.lastCue = false;
+            handwrittenRef.current?.classList.remove("revealed");
+            heroCueRef.current?.classList.remove("visible");
+          }
         }
       }
 
@@ -925,7 +1389,7 @@ export function EditorialGallery({
     const frame = (now: number, fromRaf = true) => {
       const rtCheck = runtimeRef.current;
       if (fromRaf) {
-        if (!rtCheck.inView) {
+        if (!rtCheck.inView && !rtCheck.autoSeqActive && rtCheck.gateState !== "cooldown") {
           rafId = 0;
           return;
         }
@@ -937,7 +1401,54 @@ export function EditorialGallery({
       lastTs = now;
 
       const rt = runtimeRef.current;
-      if (rt.autoSeqActive) {
+
+      if (GALLERY_GATE_ENABLED) {
+        // Exponential decay (only after brief 90ms grace so active scrolling accumulates cleanly) & hard idle reset
+        if (rt.intentPx > 0 && !rt.autoSeqActive && rt.gateState !== "cooldown") {
+          const idleMs = now - rt.intentLastInputAt;
+          if (idleMs >= GALLERY_GATE_CONFIG.INTENT_RESET_MS) {
+            rt.intentPx = 0;
+            rt.intentDir = "none";
+            pushGateDomAndTelemetry();
+          } else if (idleMs > 90) {
+            rt.intentPx *= Math.exp(-dt / GALLERY_GATE_CONFIG.INTENT_DECAY_TAU_MS);
+            if (rt.intentPx < 1) {
+              rt.intentPx = 0;
+              rt.intentDir = "none";
+            }
+            pushGateDomAndTelemetry();
+          }
+        } else if (rt.gateState === "cooldown") {
+          pushGateDomAndTelemetry();
+        }
+
+        if (rt.autoSeqActive) {
+          try {
+            const forwardDur = reduceMotion
+              ? GALLERY_GATE_CONFIG.REDUCED_MOTION_MS
+              : Math.max(1000, tunnelDurationMsRef.current || 3500);
+            const reverseDur = reduceMotion
+              ? GALLERY_GATE_CONFIG.REDUCED_MOTION_MS
+              : Math.max(1000, Math.round(forwardDur * 0.65));
+
+            if (rt.gateState === "playing-forward") {
+              rt.seqProgress = Math.min(1, rt.seqProgress + dt / forwardDur);
+              if (rt.seqProgress >= 1) {
+                beginCooldown("settled");
+              }
+            } else if (rt.gateState === "playing-reverse") {
+              rt.seqProgress = Math.max(0, rt.seqProgress - dt / reverseDur);
+              if (rt.seqProgress <= 0) {
+                beginCooldown("idle");
+              }
+            } else {
+              rt.autoSeqActive = false;
+            }
+          } catch {
+            finishTransitionTo(rt.gateState === "playing-reverse" ? "idle" : "settled");
+          }
+        }
+      } else if (rt.autoSeqActive) {
         const durMs = Math.max(1000, tunnelDurationMsRef.current || 3500);
         rt.seqProgress = Math.min(1, rt.seqProgress + dt / durMs);
         if (rt.seqProgress >= 1) {
@@ -1170,6 +1681,39 @@ export function EditorialGallery({
       lastTs = performance.now();
       rafId = requestAnimationFrame(frame);
     };
+    rafStarter = start;
+    if (
+      GALLERY_GATE_ENABLED &&
+      !stage3Open &&
+      (runtimeRef.current.gateState === "playing-forward" ||
+        runtimeRef.current.gateState === "playing-reverse" ||
+        runtimeRef.current.gateState === "cooldown")
+    ) {
+      const rt = runtimeRef.current;
+      if (!gateLockRef.current) {
+        const animDurMs = reduceMotion
+          ? GALLERY_GATE_CONFIG.REDUCED_MOTION_MS
+          : Math.max(1000, tunnelDurationMsRef.current || 3500);
+        const maxLockMs =
+          animDurMs + GALLERY_GATE_CONFIG.COOLDOWN_MS + GALLERY_GATE_CONFIG.FAILSAFE_EXTRA_MS;
+        gateLockRef.current = acquireScrollLock(
+          rt.gateState === "playing-reverse" ? "gallery-reverse" : "gallery-forward",
+          maxLockMs,
+          () => finishTransitionTo(rt.pendingTargetState),
+        );
+      }
+      if (rt.gateState === "cooldown" && cooldownTimer === null) {
+        const rem = Math.max(0, Math.round(rt.cooldownEndsAt - performance.now()));
+        cooldownTimer = window.setTimeout(() => {
+          cooldownTimer = null;
+          finishTransitionTo(rt.pendingTargetState);
+        }, rem);
+      }
+      pushGateDomAndTelemetry();
+      start();
+    } else if (runtimeRef.current.autoSeqActive) {
+      start();
+    }
     const stop = () => {
       if (rafId !== 0) {
         cancelAnimationFrame(rafId);
@@ -1183,9 +1727,10 @@ export function EditorialGallery({
             (entries) => {
               const entry = entries[0];
               if (!entry) return;
-              runtimeRef.current.inView = entry.isIntersecting;
+              const rt = runtimeRef.current;
+              rt.inView = entry.isIntersecting;
               if (entry.isIntersecting) start();
-              else stop();
+              else if (!rt.autoSeqActive && rt.gateState !== "cooldown") stop();
             },
             { threshold: 0 },
           )
@@ -1228,18 +1773,37 @@ export function EditorialGallery({
     const newsSheet = getOrigSheet();
     if (newsSec) ro?.observe(newsSec);
     if (newsSheet) ro?.observe(newsSheet);
+    const onVisibilityChange = () => {
+      if (!GALLERY_GATE_ENABLED || !document.hidden) return;
+      const rt = runtimeRef.current;
+      if (
+        rt.gateState === "playing-forward" ||
+        rt.gateState === "playing-reverse" ||
+        rt.gateState === "cooldown"
+      ) {
+        finishTransitionTo(rt.pendingTargetState);
+      }
+    };
+
     window.addEventListener("scroll", syncScroll, { passive: true });
     window.addEventListener("resize", onViewportResize, { passive: true });
     window.visualViewport?.addEventListener("resize", onViewportResize, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       stop();
       io?.disconnect();
       ro?.disconnect();
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      if (intentResetTimer !== null) window.clearTimeout(intentResetTimer);
+      detachEdgeListeners();
+      releaseGateLock();
+      gateStartForwardRef.current = null;
+      gateStartReverseRef.current = null;
       window.removeEventListener("scroll", syncScroll);
       window.removeEventListener("resize", onViewportResize);
       window.visualViewport?.removeEventListener("resize", onViewportResize);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       const liveSheet = getOrigSheet();
       if (liveSheet) {
         liveSheet.style.opacity = "";
@@ -1404,7 +1968,10 @@ export function EditorialGallery({
               </div>
             </div>
             <div ref={ctaBadgeRef} className="eg-np-cta-badge">
-              {EDITORIAL_TYPE_ENABLED ? editorialCopy.gallery.ctaLabel : "SCROLL OR CLICK TO ENTER ↗"}
+              <span ref={ctaFillRef} className="eg-np-cta-fill" aria-hidden="true" />
+              <span className="eg-np-cta-label">
+                {EDITORIAL_TYPE_ENABLED ? editorialCopy.gallery.ctaLabel : "SCROLL OR CLICK TO ENTER ↗"}
+              </span>
             </div>
           </div>
 
@@ -1436,6 +2003,9 @@ export function EditorialGallery({
                 <div ref={origMobileBotHostRef} className="eg-orig-clone-host" />
               </div>
               <div ref={mobileShadeBotRef} className="eg-paper-shade" />
+            </div>
+            <div ref={mobileIntentBadgeRef} className="eg-mobile-intent-badge" aria-hidden="true">
+              <span ref={mobileIntentFillRef} className="eg-mobile-intent-fill" />
             </div>
           </div>
         </div>
@@ -1499,30 +2069,6 @@ export function EditorialGallery({
                   ))}
                 </div>
                 <div className="eg-stage3-header-right">
-                  <button
-                    type="button"
-                    onClick={playWallOpeningAnimation}
-                    className="eg-header-btn"
-                  >
-                    {galleryCfg.replayButtonLabel}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={isTilted3D}
-                    onClick={() => {
-                      if (wallFlatTimerRef.current !== null) {
-                        window.clearTimeout(wallFlatTimerRef.current);
-                        wallFlatTimerRef.current = null;
-                      }
-                      const next = !isTilted3D;
-                      setIsTilted3D(next);
-                      setWallOpening(false);
-                      setWallFlat(!next);
-                    }}
-                    className={`eg-header-btn ${isTilted3D ? "active" : ""}`}
-                  >
-                    {galleryCfg.tiltButtonLabel}
-                  </button>
                   <button
                     type="button"
                     onClick={closeStage3}

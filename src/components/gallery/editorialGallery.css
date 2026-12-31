@@ -263,8 +263,52 @@
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78);
   display: inline-flex;
   align-items: center;
+  overflow: hidden;
   pointer-events: none;
   animation: egBadgeBreathe 2.6s ease-in-out infinite;
+}
+
+.eg-np-cta-label {
+  position: relative;
+  z-index: 1;
+}
+
+.eg-np-cta-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 229, 255, 0.24);
+  border-bottom: 2px solid #00e5ff;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.eg-mobile-intent-badge {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(140px, 42vw);
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  z-index: 28;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.eg-mobile-intent-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #00e5ff;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
 }
 
 @keyframes egBadgeBreathe {
