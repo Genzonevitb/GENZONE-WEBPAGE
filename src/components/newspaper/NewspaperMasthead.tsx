@@ -1,41 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
+import { useSiteConfig } from "@/lib/config-context";
 import { fontFamilyFor, type NewspaperConfig } from "./types";
 
-function WireframeGlobeMark() {
+function MastheadLogoMark() {
+  const config = useSiteConfig();
+  const [logoError, setLogoError] = useState(false);
+  const siteId = (config["site_identity"] as { logo_url?: string; club_name?: string } | undefined) ?? {};
+  const logoUrl =
+    (!logoError && (siteId.logo_url || (typeof config["logo_url"] === "string" ? config["logo_url"] : null))) ||
+    "/favicon.png";
+  const clubName = siteId.club_name || (typeof config["club_name"] === "string" ? config["club_name"] : "GenZone");
+
   return (
-    <svg
-      viewBox="0 0 96 64"
-      className="h-9 w-12 shrink-0 text-[#121212] sm:h-12 sm:w-16 md:h-14 md:w-20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      aria-hidden="true"
-    >
-      {/* Orbital ring back */}
-      <ellipse cx="48" cy="32" rx="42" ry="13" transform="rotate(-16 48 32)" />
-      {/* Planet sphere */}
-      <circle cx="48" cy="32" r="22" fill="#ebe3d3" stroke="currentColor" strokeWidth="2.6" />
-      {/* Latitude & longitude grid */}
-      <ellipse cx="48" cy="32" rx="11" ry="22" />
-      <line x1="48" y1="10" x2="48" y2="54" />
-      <path d="M27 25 Q48 31 69 25" />
-      <path d="M26 32 Q48 38 70 32" />
-      <path d="M27 39 Q48 45 69 39" />
-      {/* Front half of orbital ring overlapping planet */}
-      <path
-        d="M8 43.5 C16 49 33 49 53 43 C72 37 86 27 89 20.5"
-        stroke="#ebe3d3"
-        strokeWidth="5.2"
-        strokeLinecap="round"
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#121212] bg-[#121212] sm:h-12 sm:w-12 md:h-14 md:w-14">
+      <img
+        src={logoUrl}
+        alt={clubName}
+        className="h-full w-full object-cover"
+        onError={() => {
+          if (!logoError) setLogoError(true);
+        }}
       />
-      <path
-        d="M8 43.5 C16 49 33 49 53 43 C72 37 86 27 89 20.5"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-    </svg>
+    </div>
   );
 }
 
@@ -125,9 +112,9 @@ export function NewspaperMasthead({ config, latestPastTitle, reduceMotion }: New
           </div>
         </div>
 
-        {/* Masthead row: Wireframe globe · ✦ THE GENZONE TIMES ✦ · right spacer */}
+        {/* Masthead row: GenZone logo · ✦ THE GENZONE TIMES ✦ · right spacer */}
         <div className="gz-news-masthead-row">
-          <WireframeGlobeMark />
+          <MastheadLogoMark />
 
           <div ref={mastheadFit.wrapRef} className="flex min-w-0 items-center justify-center gap-2 sm:gap-4">
             <FourPointStar className="hidden h-4 w-4 sm:block md:h-5 md:w-5" />
